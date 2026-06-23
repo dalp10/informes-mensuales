@@ -1,0 +1,356 @@
+@page "/generador"
+@rendermode InteractiveServer
+@using InformesMensuales.Services
+@using Microsoft.AspNetCore.Components.Forms
+@inject InformeGeneratorService GeneradorService
+@inject IJSRuntime JS
+@inject ILogger<GeneradorInforme> Logger
+
+<PageTitle>Generador de Informe Mensual</PageTitle>
+
+<div class="container py-4 minedu-app">
+    <div class="row justify-content-center">
+        <div class="col-lg-9">
+
+            <header class="minedu-hero">
+                <div class="minedu-hero-badge">
+                    <i class="bi bi-file-earmark-pdf-fill"></i> Generador de informe
+                </div>
+                <h1>Generador de Informe Mensual</h1>
+                <p>
+                    Sube tus archivos Excel y PDF, completa los datos del informe
+                    y descarga el resultado en <span class="minedu-hero-accent">PDF</span>.
+                </p>
+            </header>
+
+            @if (!string.IsNullOrEmpty(_mensajeError))
+            {
+                <div class="alert alert-danger d-flex align-items-center" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i> @_mensajeError
+                </div>
+            }
+
+            @if (_advertencias.Any())
+            {
+                <div class="alert alert-warning">
+                    <strong><i class="bi bi-exclamation-circle-fill me-1"></i> Advertencias:</strong>
+                    <ul class="mb-0 mt-1">
+                        @foreach (var adv in _advertencias)
+                        {
+                            <li>@adv</li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            <!-- Formulario -->
+            <EditForm Model="_solicitud" OnValidSubmit="GenerarInforme" class="needs-validation">
+                <DataAnnotationsValidator />
+
+                <!-- SECCIÓN 1: Datos del informe -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h6><span class="minedu-card-icon"><i class="bi bi-clipboard-data"></i></span> Datos del Informe</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Empresa / Organización</label>
+                                <input class="form-control" @bind="_solicitud.Empresa"
+                                       placeholder="Mi Empresa S.A.C." />
+                                <ValidationMessage For="() => _solicitud.Empresa" class="text-danger small" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Mes</label>
+                                <select class="form-select" @bind="_solicitud.Mes">
+                                    <option value="">— Selecciona —</option>
+                                    @foreach (var m in _meses)
+                                    {
+                                        <option value="@m">@m</option>
+                                    }
+                                </select>
+                                <ValidationMessage For="() => _solicitud.Mes" class="text-danger small" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Año</label>
+                                <input class="form-control" @bind="_solicitud.Año"
+                                       placeholder="2026" />
+                                <ValidationMessage For="() => _solicitud.Año" class="text-danger small" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Responsable</label>
+                                <input class="form-control" @bind="_solicitud.Responsable"
+                                       placeholder="Nombre del responsable" />
+                                <ValidationMessage For="() => _solicitud.Responsable" class="text-danger small" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Observaciones adicionales</label>
+                                <textarea class="form-control" rows="2"
+                                          @bind="_solicitud.Observaciones"
+                                          placeholder="Notas para incluir en el informe..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECCIÓN 2: Archivos Excel -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h6><span class="minedu-card-icon minedu-card-icon--success"><i class="bi bi-file-earmark-excel-fill"></i></span> Archivos Excel (.xlsx)</h6>
+                    </div>
+                    <div class="card-body">
+                        <p class="form-text mb-2">
+                            El Excel debe tener hojas llamadas <code>Ventas</code> y/o <code>Gastos</code>
+                            con encabezados en la fila 1. Puedes subir varios archivos.
+                        </p>
+                        <InputFile class="form-control" OnChange="OnExcelSeleccionado"
+                                   accept=".xlsx,.xls" multiple />
+                        @if (_archivosExcel.Any())
+                        {
+                            <ul class="list-group list-group-flush mt-2">
+                                @foreach (var f in _archivosExcel)
+                                {
+                                    <li class="list-group-item py-1 px-0">
+                                        <span class="badge bg-success me-2">XLS</span>
+                                        @f.Name
+                                        <span class="form-text ms-2">(@FormatSize(f.Size))</span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </div>
+
+                <!-- SECCIÓN 3: Archivos PDF -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h6><span class="minedu-card-icon minedu-card-icon--accent"><i class="bi bi-file-earmark-pdf-fill"></i></span> Archivos PDF</h6>
+                    </div>
+                    <div class="card-body">
+                        <p class="form-text mb-2">
+                            Se extrae texto e imágenes para incluirlos en el informe.
+                            Puedes subir varios PDFs.
+                        </p>
+                        <InputFile class="form-control" OnChange="OnPdfSeleccionado"
+                                   accept=".pdf" multiple />
+                        @if (_archivosPdf.Any())
+                        {
+                            <ul class="list-group list-group-flush mt-2">
+                                @foreach (var f in _archivosPdf)
+                                {
+                                    <li class="list-group-item py-1 px-0">
+                                        <span class="badge bg-danger me-2">PDF</span>
+                                        @f.Name
+                                        <span class="form-text ms-2">(@FormatSize(f.Size))</span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </div>
+
+                <!-- SECCIÓN 4: Plantilla Word -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h6><span class="minedu-card-icon"><i class="bi bi-file-earmark-word-fill"></i></span> Plantilla Word (opcional)</h6>
+                    </div>
+                    <div class="card-body">
+                        <p class="form-text mb-2">
+                            Si no subes plantilla, se usa la plantilla por defecto en
+                            <code>plantillas/informe_mensual.docx</code>.
+                        </p>
+                        <InputFile class="form-control" OnChange="OnPlantillaSeleccionada"
+                                   accept=".docx" />
+                        @if (_plantillaFile is not null)
+                        {
+                            <div class="mt-2 text-success small">
+                                <i class="bi bi-check-circle-fill me-1"></i> Plantilla: @_plantillaFile.Name (@FormatSize(_plantillaFile.Size))
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <!-- Botón generar -->
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-primary btn-lg"
+                            disabled="@_generando">
+                        @if (_generando)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                            <span>Generando informe…</span>
+                        }
+                        else
+                        {
+                            <span><i class="bi bi-lightning-charge-fill me-1"></i> Generar Informe</span>
+                        }
+                    </button>
+                </div>
+            </EditForm>
+
+            <!-- Resultado -->
+            @if (_resultado is not null)
+            {
+                <div class="card mt-4 border-success">
+                    <div class="card-header bg-success text-white">
+                        <h6 class="mb-0"><i class="bi bi-check-circle-fill me-1"></i> Informe generado exitosamente</h6>
+                    </div>
+                    <div class="card-body text-center py-4">
+                        @if (!_resultado.EsPdf)
+                        {
+                            <div class="alert alert-info mb-3 text-start">
+                                <strong><i class="bi bi-info-circle-fill me-1"></i> LibreOffice no detectado</strong><br/>
+                                Se descargará el informe en formato <strong>Word (.docx)</strong>.
+                                Para obtener PDF, instala
+                                <a href="https://www.libreoffice.org/download/libreoffice/"
+                                   target="_blank">LibreOffice</a>
+                                y reinicia la aplicación.
+                            </div>
+                        }
+                        <button class="btn btn-success btn-lg px-5"
+                                @onclick="DescargarResultado">
+                            @if (_resultado.EsPdf)
+                            {
+                                <span><i class="bi bi-download me-1"></i> Descargar PDF</span>
+                            }
+                            else
+                            {
+                                <span><i class="bi bi-download me-1"></i> Descargar Word (.docx)</span>
+                            }
+                        </button>
+                        <p class="text-muted small mt-2">@_resultado.NombreArchivo</p>
+                    </div>
+                </div>
+            }
+
+        </div>
+    </div>
+</div>
+
+@code {
+    // ─── Modelo ───────────────────────────────────────────────────────
+    private readonly SolicitudInforme _solicitud = new()
+    {
+        Año = DateTime.Now.Year.ToString(),
+        Mes = new[] { "", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+                      "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre" }
+             [DateTime.Now.Month],
+    };
+
+    // ─── Archivos seleccionados ────────────────────────────────────────
+    private List<IBrowserFile> _archivosExcel = [];
+    private List<IBrowserFile> _archivosPdf   = [];
+    private IBrowserFile?      _plantillaFile;
+
+    // ─── Estado UI ────────────────────────────────────────────────────
+    private bool              _generando     = false;
+    private string            _mensajeError  = "";
+    private List<string>      _advertencias  = [];
+    private GeneracionResult? _resultado;
+
+    private readonly string[] _meses = [
+        "Enero","Febrero","Marzo","Abril","Mayo","Junio",
+        "Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"
+    ];
+
+    // ─── Handlers de archivos ─────────────────────────────────────────
+
+    private void OnExcelSeleccionado(InputFileChangeEventArgs e)
+        => _archivosExcel = [.. e.GetMultipleFiles(10)];
+
+    private void OnPdfSeleccionado(InputFileChangeEventArgs e)
+        => _archivosPdf = [.. e.GetMultipleFiles(10)];
+
+    private void OnPlantillaSeleccionada(InputFileChangeEventArgs e)
+        => _plantillaFile = e.File;
+
+    // ─── Generación ───────────────────────────────────────────────────
+
+    private async Task GenerarInforme()
+    {
+        _mensajeError = "";
+        _advertencias = [];
+        _resultado    = null;
+
+        if (_archivosExcel.Count == 0 && _archivosPdf.Count == 0)
+        {
+            _mensajeError = "Sube al menos un archivo Excel o PDF para generar el informe.";
+            return;
+        }
+
+        _generando = true;
+
+        try
+        {
+            // Abrir streams de Excel
+            var excelStreams = new List<Stream>();
+            foreach (var f in _archivosExcel)
+                excelStreams.Add(f.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024));
+
+            // Abrir streams de PDF
+            var pdfStreams = new List<Stream>();
+            foreach (var f in _archivosPdf)
+                pdfStreams.Add(f.OpenReadStream(maxAllowedSize: 100 * 1024 * 1024));
+
+            // Plantilla personalizada
+            string? rutaPlantilla = null;
+            if (_plantillaFile is not null)
+            {
+                var tempPath = Path.Combine(Path.GetTempPath(), _plantillaFile.Name);
+                using var fs = File.Create(tempPath);
+                await _plantillaFile.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024)
+                                    .CopyToAsync(fs);
+                rutaPlantilla = tempPath;
+            }
+
+            _solicitud.ArchivosExcel  = excelStreams;
+            _solicitud.ArchivosPdf    = pdfStreams;
+            _solicitud.RutaPlantilla  = rutaPlantilla;
+
+            _resultado = await GeneradorService.GenerarAsync(_solicitud);
+
+            if (!_resultado.Ok)
+            {
+                _mensajeError = _resultado.MensajeError ?? "Error desconocido";
+                _resultado    = null;
+            }
+            else
+            {
+                _advertencias = _resultado.Advertencias;
+            }
+
+            // Liberar streams
+            foreach (var s in excelStreams) await s.DisposeAsync();
+            foreach (var s in pdfStreams)   await s.DisposeAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error en GenerarInforme");
+            _mensajeError = "Error inesperado: " + ex.Message;
+        }
+        finally
+        {
+            _generando = false;
+        }
+    }
+
+    // ─── Descarga ─────────────────────────────────────────────────────
+
+    private async Task DescargarResultado()
+    {
+        if (_resultado is null) return;
+
+        var base64 = Convert.ToBase64String(_resultado.Bytes);
+        await JS.InvokeVoidAsync("downloadFileFromBase64",
+            _resultado.NombreArchivo, _resultado.MimeType, base64);
+    }
+
+    // ─── Helpers ──────────────────────────────────────────────────────
+
+    private static string FormatSize(long bytes) =>
+        bytes switch
+        {
+            < 1024          => $"{bytes} B",
+            < 1024 * 1024   => $"{bytes / 1024.0:F1} KB",
+            _               => $"{bytes / (1024.0 * 1024):F1} MB",
+        };
+}

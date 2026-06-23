@@ -1,0 +1,770 @@
+/* Entregable MINEDU — interfaz institucional */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+main article.content {
+    background: #f0f4f8;
+}
+
+.minedu-app {
+    --minedu-navy: #1a3a5c;
+    --minedu-navy-dark: #0f2840;
+    --minedu-accent: #c41e3a;
+    --minedu-accent-soft: rgba(196, 30, 58, 0.08);
+    --minedu-gold: #b8860b;
+    --minedu-surface: #ffffff;
+    --minedu-bg: #f0f4f8;
+    --minedu-border: #e2e8f0;
+    --minedu-text: #1e293b;
+    --minedu-muted: #64748b;
+    --minedu-success: #0d7a4e;
+    --minedu-warning: #b45309;
+    --minedu-danger: #b91c1c;
+    --minedu-shadow: 0 1px 3px rgba(15, 40, 64, 0.06), 0 4px 16px rgba(15, 40, 64, 0.06);
+    --minedu-radius: 10px;
+    --minedu-radius-lg: 14px;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    color: var(--minedu-text);
+    max-width: 960px;
+    margin: 0 auto;
+    padding-bottom: 3rem;
+}
+
+.minedu-app .form-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--minedu-text);
+    letter-spacing: 0.01em;
+}
+
+.minedu-app .form-control,
+.minedu-app .form-select {
+    border-color: var(--minedu-border);
+    border-radius: 8px;
+    font-size: 0.9375rem;
+}
+
+.minedu-app .form-control:focus,
+.minedu-app .form-select:focus {
+    border-color: var(--minedu-navy);
+    box-shadow: 0 0 0 3px rgba(26, 58, 92, 0.12);
+}
+
+.minedu-app .form-text {
+    color: var(--minedu-muted);
+    font-size: 0.8125rem;
+}
+
+.minedu-app code {
+    font-size: 0.85em;
+    color: var(--minedu-navy-dark);
+    background: #f1f5f9;
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+}
+
+/* Hero */
+.minedu-hero {
+    background: linear-gradient(135deg, var(--minedu-navy-dark) 0%, var(--minedu-navy) 55%, #2d5a87 100%);
+    border-radius: var(--minedu-radius-lg);
+    padding: 1.75rem 2rem;
+    margin-bottom: 1.5rem;
+    color: #fff;
+    box-shadow: var(--minedu-shadow);
+    position: relative;
+    overflow: hidden;
+}
+
+.minedu-hero::after {
+    content: '';
+    position: absolute;
+    top: -40%;
+    right: -8%;
+    width: 280px;
+    height: 280px;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.06) 0%, transparent 70%);
+    pointer-events: none;
+}
+
+.minedu-hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    margin-bottom: 0.75rem;
+}
+
+.minedu-hero h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0 0 0.5rem;
+    letter-spacing: -0.02em;
+}
+
+.minedu-hero p {
+    margin: 0;
+    font-size: 0.9375rem;
+    opacity: 0.88;
+    max-width: 36rem;
+    line-height: 1.5;
+}
+
+.minedu-hero-accent {
+    color: #fcd34d;
+    font-weight: 600;
+}
+
+/* Alerts */
+.minedu-app .alert {
+    border: none;
+    border-radius: var(--minedu-radius);
+    font-size: 0.9375rem;
+    border-left: 4px solid transparent;
+}
+
+.minedu-app .alert-danger {
+    background: #fef2f2;
+    color: #991b1b;
+    border-left-color: var(--minedu-danger);
+}
+
+.minedu-app .alert-info {
+    background: #eff6ff;
+    color: #1e40af;
+    border-left-color: #3b82f6;
+}
+
+/* Tabs */
+.minedu-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0.35rem;
+    background: var(--minedu-surface);
+    border: 1px solid var(--minedu-border);
+    border-radius: var(--minedu-radius-lg);
+    margin-bottom: 1.5rem;
+    box-shadow: var(--minedu-shadow);
+}
+
+.minedu-tab {
+    flex: 1 1 auto;
+    min-width: 5.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.55rem 0.75rem;
+    border: none;
+    background: transparent;
+    color: var(--minedu-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+
+.minedu-tab:hover {
+    background: var(--minedu-bg);
+    color: var(--minedu-navy);
+}
+
+.minedu-tab.active {
+    background: var(--minedu-navy);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(26, 58, 92, 0.25);
+}
+
+.minedu-tab .bi {
+    font-size: 1rem;
+    opacity: 0.9;
+}
+
+.minedu-tab-label {
+    display: none;
+}
+
+@media (min-width: 576px) {
+    .minedu-tab-label {
+        display: inline;
+    }
+}
+
+/* Cards */
+.minedu-app .card {
+    border: 1px solid var(--minedu-border);
+    border-radius: var(--minedu-radius-lg);
+    box-shadow: var(--minedu-shadow);
+    overflow: hidden;
+}
+
+.minedu-app .card > .card-header {
+    background: linear-gradient(to bottom, #fafbfc, #f4f6f8);
+    border-bottom: 1px solid var(--minedu-border);
+    padding: 0.85rem 1.25rem;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    color: var(--minedu-navy-dark);
+}
+
+.minedu-app .card > .card-header h6 {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.minedu-app .card > .card-body {
+    padding: 1.25rem;
+}
+
+.minedu-app .card.border-primary,
+.minedu-app .card.border-info,
+.minedu-app .card.border-success {
+    border-color: var(--minedu-border) !important;
+}
+
+.minedu-app .card-header.bg-primary,
+.minedu-app .card-header.bg-info,
+.minedu-app .card-header.bg-success {
+    background: linear-gradient(to bottom, #fafbfc, #f4f6f8) !important;
+    color: var(--minedu-navy-dark) !important;
+}
+
+.minedu-app .card-header.bg-success.text-white {
+    background: linear-gradient(135deg, var(--minedu-success), #0a5c38) !important;
+    color: #fff !important;
+    border-bottom: none;
+}
+
+.minedu-card-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 6px;
+    background: rgba(26, 58, 92, 0.08);
+    color: var(--minedu-navy);
+    font-size: 0.9rem;
+}
+
+.minedu-card-icon--accent {
+    background: var(--minedu-accent-soft);
+    color: var(--minedu-accent);
+}
+
+.minedu-card-icon--success {
+    background: rgba(13, 122, 78, 0.1);
+    color: var(--minedu-success);
+}
+
+/* Buttons */
+.minedu-app .btn {
+    font-weight: 600;
+    font-size: 0.875rem;
+    border-radius: 8px;
+    padding: 0.45rem 0.9rem;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.minedu-app .btn:hover {
+    transform: translateY(-1px);
+}
+
+.minedu-app .btn:active {
+    transform: translateY(0);
+}
+
+.minedu-app .btn-primary {
+    background: linear-gradient(135deg, var(--minedu-navy), #2d5a87);
+    border-color: var(--minedu-navy);
+    box-shadow: 0 2px 8px rgba(26, 58, 92, 0.25);
+}
+
+.minedu-app .btn-primary:hover {
+    background: linear-gradient(135deg, var(--minedu-navy-dark), var(--minedu-navy));
+    border-color: var(--minedu-navy-dark);
+    box-shadow: 0 6px 16px rgba(26, 58, 92, 0.35);
+}
+
+.minedu-app .btn-success {
+    background: linear-gradient(135deg, var(--minedu-success), #0a5c38);
+    border-color: var(--minedu-success);
+    box-shadow: 0 2px 8px rgba(13, 122, 78, 0.25);
+}
+
+.minedu-app .btn-success:hover {
+    box-shadow: 0 6px 16px rgba(13, 122, 78, 0.35);
+}
+
+.minedu-app .btn-outline-primary {
+    color: var(--minedu-navy);
+    border-color: var(--minedu-navy);
+}
+
+.minedu-app .btn-outline-primary:hover {
+    background: var(--minedu-navy);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(26, 58, 92, 0.25);
+}
+
+.minedu-app .btn-lg {
+    padding: 0.65rem 1.25rem;
+    font-size: 0.9375rem;
+}
+
+.minedu-app .btn-outline-secondary {
+    color: var(--minedu-navy-dark);
+    border-color: var(--minedu-border);
+    background: var(--minedu-surface);
+}
+
+.minedu-app .btn-outline-secondary:hover {
+    background: var(--minedu-bg);
+    border-color: var(--minedu-navy);
+    color: var(--minedu-navy);
+    box-shadow: 0 4px 12px rgba(15, 40, 64, 0.12);
+}
+
+.minedu-app .btn-outline-secondary:disabled,
+.minedu-app .btn-outline-secondary.disabled {
+    color: var(--minedu-muted);
+    border-color: var(--minedu-border);
+    background: var(--minedu-bg);
+}
+
+.minedu-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+/* Checklist verificación */
+.minedu-progress-wrap {
+    margin-bottom: 1rem;
+}
+
+.minedu-progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--minedu-muted);
+    margin-bottom: 0.35rem;
+}
+
+.minedu-progress {
+    height: 6px;
+    background: var(--minedu-border);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.minedu-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--minedu-navy), #3d7ab5);
+    border-radius: 999px;
+    transition: width 0.3s ease;
+}
+
+.minedu-checklist {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    border: 1px solid var(--minedu-border);
+    border-radius: var(--minedu-radius);
+    max-height: 240px;
+    overflow-y: auto;
+    background: var(--minedu-surface);
+}
+
+.minedu-checklist li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    padding: 0.55rem 0.85rem;
+    font-size: 0.8125rem;
+    border-bottom: 1px solid var(--minedu-border);
+}
+
+.minedu-checklist li:last-child {
+    border-bottom: none;
+}
+
+.minedu-check-dot {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-top: 0.35rem;
+}
+
+.minedu-check--ok .minedu-check-dot { background: var(--minedu-success); }
+.minedu-check--warn .minedu-check-dot { background: var(--minedu-warning); }
+.minedu-check--err .minedu-check-dot { background: var(--minedu-danger); }
+.minedu-check--neutral .minedu-check-dot { background: #94a3b8; }
+
+.minedu-check--ok { background: #f0fdf4; }
+.minedu-check--warn { background: #fffbeb; }
+.minedu-check--err { background: #fef2f2; }
+
+.minedu-check-title {
+    font-weight: 600;
+    color: var(--minedu-text);
+}
+
+.minedu-check-detail {
+    color: var(--minedu-muted);
+}
+
+/* Flujo + actividad */
+.minedu-split {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+}
+
+@media (min-width: 768px) {
+    .minedu-split {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+.minedu-panel {
+    background: var(--minedu-bg);
+    border: 1px solid var(--minedu-border);
+    border-radius: var(--minedu-radius);
+    padding: 1rem;
+}
+
+.minedu-panel-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--minedu-muted);
+    margin-bottom: 0.65rem;
+}
+
+.minedu-steps {
+    margin: 0;
+    padding-left: 1.15rem;
+    font-size: 0.8125rem;
+    color: var(--minedu-muted);
+    line-height: 1.7;
+}
+
+.minedu-log {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    max-height: 140px;
+    overflow-y: auto;
+    font-size: 0.75rem;
+    font-family: ui-monospace, 'Cascadia Code', monospace;
+    color: var(--minedu-muted);
+}
+
+.minedu-log li {
+    padding: 0.25rem 0;
+    border-bottom: 1px dashed var(--minedu-border);
+}
+
+.minedu-log li:last-child {
+    border-bottom: none;
+}
+
+/* Chips carpetas recientes */
+.minedu-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.minedu-chip {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--minedu-border);
+    background: var(--minedu-surface);
+    color: var(--minedu-navy);
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.minedu-chip:hover {
+    border-color: var(--minedu-navy);
+    background: rgba(26, 58, 92, 0.06);
+}
+
+/* Evidencias acordeón */
+.minedu-app .card.border-secondary {
+    border-color: var(--minedu-border) !important;
+    border-radius: var(--minedu-radius) !important;
+    box-shadow: none;
+}
+
+.minedu-app .card.border-secondary > .card-header {
+    background: #f8fafc;
+    cursor: pointer;
+    user-select: none;
+}
+
+.minedu-evidencia-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.minedu-evidencia-title .bi {
+    color: var(--minedu-navy);
+}
+
+/* PDF unificado */
+.minedu-pdf-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    border: 1px solid var(--minedu-border);
+    border-radius: var(--minedu-radius);
+    max-height: 320px;
+    overflow-y: auto;
+    background: var(--minedu-surface);
+}
+
+.minedu-pdf-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.6rem 0.85rem;
+    border-bottom: 1px solid var(--minedu-border);
+    font-size: 0.875rem;
+    transition: background 0.12s;
+}
+
+.minedu-pdf-list li:hover {
+    background: #f8fafc;
+}
+
+.minedu-pdf-list li[draggable="true"] {
+    cursor: grab;
+}
+
+.minedu-pdf-list li[draggable="true"]:active {
+    cursor: grabbing;
+    background: #eff6ff;
+}
+
+.minedu-pdf-order {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: var(--minedu-navy);
+    color: #fff;
+    border-radius: 6px;
+}
+
+/* Doc download cards */
+.minedu-download-grid .card {
+    border-radius: var(--minedu-radius);
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.minedu-download-grid .card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(15, 40, 64, 0.1);
+}
+
+.minedu-download-icon {
+    font-size: 2rem;
+    color: var(--minedu-navy);
+    margin-bottom: 0.5rem;
+}
+
+/* Preview table */
+.minedu-preview-table td:first-child {
+    color: var(--minedu-muted);
+    font-size: 0.8125rem;
+    width: 42%;
+}
+
+.minedu-preview-table code {
+    font-size: 0.8125rem;
+}
+
+.minedu-tab-status {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-left: 2px;
+}
+
+.minedu-tab-status--ok { background: var(--minedu-success); }
+.minedu-tab-status--warn { background: var(--minedu-warning); }
+.minedu-tab-status--err { background: var(--minedu-danger); }
+
+.minedu-wizard-steps {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.minedu-wizard-step {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: var(--minedu-border);
+    color: var(--minedu-muted);
+}
+
+.minedu-wizard-step.active {
+    background: var(--minedu-navy);
+    color: #fff;
+}
+
+.minedu-wizard-step.done {
+    background: var(--minedu-success);
+    color: #fff;
+}
+
+.minedu-checklist-click {
+    cursor: pointer;
+}
+
+.minedu-checklist-click:hover {
+    filter: brightness(0.97);
+}
+
+.minedu-wizard {
+    background: var(--minedu-bg);
+    border: 1px solid var(--minedu-border);
+    border-radius: var(--minedu-radius);
+    padding: 1rem;
+}
+
+/* Spinners */
+.minedu-app .spinner-border {
+    --bs-spinner-border-width: 0.16em;
+}
+
+.minedu-app .btn-outline-primary .spinner-border,
+.minedu-app .btn-outline-secondary .spinner-border {
+    color: var(--minedu-navy);
+}
+
+.minedu-app .text-muted .spinner-border,
+.minedu-app .form-text .spinner-border {
+    color: var(--minedu-navy);
+    opacity: 0.7;
+}
+
+/* Tablas */
+.minedu-app .table {
+    font-size: 0.875rem;
+    color: var(--minedu-text);
+}
+
+.minedu-app .table > thead > tr > th {
+    background: var(--minedu-bg);
+    color: var(--minedu-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 2px solid var(--minedu-border);
+    padding: 0.5rem 0.75rem;
+}
+
+.minedu-app .table > tbody > tr > td {
+    padding: 0.5rem 0.75rem;
+    border-color: var(--minedu-border);
+    vertical-align: middle;
+}
+
+.minedu-app .table-bordered {
+    border-color: var(--minedu-border);
+}
+
+.minedu-app .table-hover > tbody > tr:hover > * {
+    background: var(--minedu-accent-soft);
+}
+
+.minedu-app .table-sm > :not(caption) > * > * {
+    padding: 0.4rem 0.65rem;
+}
+
+/* Tipografía */
+.minedu-app .card > .card-header h6,
+.minedu-app .card-header h6 {
+    letter-spacing: 0.01em;
+}
+
+.minedu-app h5 {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--minedu-navy-dark);
+}
+
+/* Estados vacíos */
+.minedu-empty {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--minedu-muted);
+    font-size: 0.8125rem;
+    font-style: normal;
+    background: var(--minedu-bg);
+    border: 1px dashed var(--minedu-border);
+    border-radius: var(--minedu-radius);
+    padding: 0.6rem 0.85rem;
+    margin: 0;
+}
+
+.minedu-empty .bi {
+    color: var(--minedu-muted);
+    font-size: 0.95rem;
+}
+
+/* Tarjetas con estado */
+.minedu-card-status {
+    border-left: 4px solid var(--minedu-border) !important;
+}
+
+.minedu-card-status--ok {
+    border-left-color: var(--minedu-success) !important;
+}
+
+.minedu-card-status--warn {
+    border-left-color: var(--minedu-warning) !important;
+}
+
+.minedu-card-status--err {
+    border-left-color: var(--minedu-danger) !important;
+}
+
+/* Badges en headers */
+.minedu-app .badge.bg-secondary {
+    background: var(--minedu-navy) !important;
+    font-weight: 600;
+}

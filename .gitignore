@@ -1,0 +1,28 @@
+# Build results
+bin/
+obj/
+out/
+
+# Visual Studio / Rider
+.vs/
+*.user
+*.suo
+
+# Test results
+[Tt]est[Rr]esult*/
+
+# Logs y temporales
+*.log
+_tmp_anexo6/
+wwwroot/temp_output/
+
+# Config local con datos sensibles (si llegan a usarse)
+appsettings.Local.json
+appsettings.*.local.json
+
+# Perfiles de usuario / entregables generados localmente
+perfiles/*.json
+
+# OS
+Thumbs.db
+.DS_Store

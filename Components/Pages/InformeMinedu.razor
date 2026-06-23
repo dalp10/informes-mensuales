@@ -1,0 +1,995 @@
+@page "/minedu"
+@rendermode InteractiveServer
+
+<PageTitle>Informe MINEDU — Entregable Mensual</PageTitle>
+
+<div class="container py-4 minedu-app">
+    <div class="row justify-content-center">
+        <div class="col-12">
+
+            <header class="minedu-hero">
+                <div class="minedu-hero-badge">
+                    <i class="bi bi-building"></i> MINEDU · Entregable mensual
+                </div>
+                <h1>Generador de informe de servicio</h1>
+                <p>
+                    Carta de elevación, entregable del producto, anexos y PDF unificado.
+                    <span class="minedu-hero-accent">Flujo guiado por pestañas.</span>
+                </p>
+            </header>
+
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                <div class="alert alert-danger alert-dismissible fade show">
+                    @_error
+                    <button type="button" class="btn-close" @onclick="() => _error = string.Empty"></button>
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(_info))
+            {
+                <div class="alert alert-info alert-dismissible fade show small">
+                    @_info
+                    <button type="button" class="btn-close" @onclick="() => _info = string.Empty"></button>
+                </div>
+            }
+
+            <nav class="minedu-tabs" aria-label="Secciones del entregable">
+                @foreach (var t in Enum.GetValues<MineduTab>())
+                {
+                    <button type="button"
+                            class="minedu-tab @(_tab == t ? "active" : "")"
+                            aria-current="@(_tab == t ? "page" : null)"
+                            @onclick="() => IrTab(t)">
+                        <i class="bi @TabIcon(t)"></i>
+                        <span class="minedu-tab-label">@TabLabel(t)</span>
+                        @if (!string.IsNullOrEmpty(ClaseEstadoTab(t)))
+                        { <span class="@ClaseEstadoTab(t)" aria-hidden="true"></span> }
+                    </button>
+                }
+            </nav>
+
+            @if (_tab == MineduTab.Inicio)
+            {
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h6><span class="minedu-card-icon"><i class="bi bi-folder2-open"></i></span> Carpeta y verificación</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-12">
+                            <label class="form-label">Carpeta del entregable</label>
+                            <div class="input-group">
+                                <span class="input-group-text text-muted"><i class="bi bi-hdd"></i></span>
+                                <input class="form-control font-monospace" @bind="_datos.CarpetaEntregable"
+                                       @bind:after="GuardarBorradorAsync"
+                                       placeholder="D:\Entregables MINEDU\2026\Informe Mayo 2026"/>
+                                <button type="button" class="btn btn-outline-secondary" @onclick="SeleccionarCarpetaAsync" title="Examinar carpeta">
+                                    <i class="bi bi-folder2-open"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" @onclick="AbrirCarpetaEntregable" title="Abrir en Explorador">
+                                    <i class="bi bi-box-arrow-up-right"></i>
+                                </button>
+                            </div>
+                            <div class="form-text">Atajos: <kbd>Ctrl+S</kbd> guardar config · <kbd>F5</kbd> verificar</div>
+                        </div>
+                        @if (_carpetasRecientes.Count > 0)
+                        {
+                            <div class="col-12">
+                                <label class="form-label">Carpetas recientes</label>
+                                <div class="minedu-chips">
+                                    @foreach (var c in _carpetasRecientes)
+                                    {
+                                        <button type="button" class="minedu-chip"
+                                                @onclick="() => UsarCarpetaReciente(c)">@Path.GetFileName(c.TrimEnd('\\'))</button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="minedu-wizard mb-3">
+                        <div class="minedu-wizard-steps">
+                            @for (var s = 1; s <= 4; s++)
+                            {
+                                <span class="minedu-wizard-step @(_pasoWizard == s ? "active" : _pasoWizard > s ? "done" : "")">@s</span>
+                            }
+                        </div>
+                        <div class="small text-muted mb-2">
+                            @(_pasoWizard switch { 1 => "Paso 1: Carpeta", 2 => "Paso 2: Verificar", 3 => "Paso 3: Datos (pestaña Datos)", _ => "Paso 4: Generar todo" })
+                        </div>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(_pasoWizard <= 1)" @onclick="RetrocederWizard">Anterior</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" disabled="@(_pasoWizard >= 4)" @onclick="AvanzarWizard">Siguiente</button>
+                            @if (_pasoWizard == 2)
+                            {
+                                <button type="button" class="btn btn-sm btn-primary" disabled="@_verificando" @onclick="VerificarCarpetaAsync">Verificar ahora</button>
+                            }
+                            @if (_pasoWizard == 4)
+                            {
+                                <button type="button" class="btn btn-sm btn-success" disabled="@_flujoCompletoEnCurso" @onclick="GenerarFlujoCompletoAsync">
+                                    @if (_flujoCompletoEnCurso) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                                    Generar entregable completo
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="minedu-toolbar mb-3">
+                        <button type="button" class="btn btn-primary" disabled="@_verificando" @onclick="VerificarCarpetaAsync">
+                            @if (_verificando) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                            <i class="bi bi-search me-1"></i> Verificar carpeta
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CrearEstructuraCarpetasAsync">
+                            <i class="bi bi-diagram-3 me-1"></i> Crear carpetas
+                        </button>
+                        <button type="button" class="btn btn-success" disabled="@_flujoCompletoEnCurso" @onclick="GenerarFlujoCompletoAsync">
+                            @if (_flujoCompletoEnCurso) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                            <i class="bi bi-lightning-charge me-1"></i> Generar todo
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="GuardarConfigEnCarpetaAsync">
+                            <i class="bi bi-save me-1"></i> Guardar config
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CargarConfigDesdeCarpetaAsync">
+                            <i class="bi bi-upload me-1"></i> Cargar config
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="ArchivarSalidasAsync">
+                            <i class="bi bi-archive me-1"></i> Archivar salidas
+                        </button>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-8">
+                            <label class="form-label form-label-sm">Copiar desde mes anterior</label>
+                            <input class="form-control form-control-sm font-monospace" @bind="_carpetaCopiarOrigen"
+                                   placeholder="D:\Entregables MINEDU\2026\Informe Abril 2026"/>
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <button type="button" class="btn btn-outline-primary btn-sm w-100" @onclick="CopiarDesdeCarpetaAnteriorAsync">
+                                <i class="bi bi-copy me-1"></i> Copiar config
+                            </button>
+                        </div>
+                    </div>
+
+                    @if (_flujoCompletoEnCurso || _flujoCompleto is not null)
+                    {
+                        <div class="minedu-progress-wrap mb-3">
+                            <div class="minedu-progress-label">
+                                <span>Flujo completo</span>
+                                <span>@PorcentajeFlujo%</span>
+                            </div>
+                            <div class="minedu-progress">
+                                <div class="minedu-progress-bar" style="width: @(PorcentajeFlujo)%"></div>
+                            </div>
+                            @if (_flujoCompleto?.Pasos.Count > 0)
+                            {
+                                <ul class="small text-muted mb-0 mt-2 ps-3">
+                                    @foreach (var p in _flujoCompleto.Pasos)
+                                    {
+                                        <li class="@(p.Ok ? "text-success" : "text-danger")">@p.Nombre — @(p.Detalle ?? (p.Ok ? "OK" : "Error"))</li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                    }
+
+                    <div class="mb-3">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@_cargandoVistaPrevia" @onclick="CargarVistaPreviaCsvAsync">
+                            @if (_cargandoVistaPrevia) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                            <i class="bi bi-table me-1"></i> Vista previa Actividades.csv
+                        </button>
+                        @if (_vistaPreviaCsv is not null)
+                        {
+                            @if (!_vistaPreviaCsv.Ok)
+                            {
+                                <div class="alert alert-warning small py-2 mt-2 mb-0">@_vistaPreviaCsv.Error</div>
+                            }
+                            else
+                            {
+                                <p class="small text-muted mt-2 mb-1"><code>@_vistaPreviaCsv.Ruta</code> — @_vistaPreviaCsv.Columnas columna(s)</p>
+                                <div class="table-responsive" style="max-height:200px">
+                                    <table class="table table-sm table-bordered mb-0">
+                                        @foreach (var fila in _vistaPreviaCsv.Filas)
+                                        {
+                                            <tr>
+                                                @foreach (var cel in fila)
+                                                { <td class="small">@cel</td> }
+                                            </tr>
+                                        }
+                                    </table>
+                                </div>
+                            }
+                        }
+                    </div>
+                    @if (_verificacion is not null)
+                    {
+                        <div class="minedu-progress-wrap">
+                            <div class="minedu-progress-label">
+                                <span>Estado del entregable</span>
+                                <span>@_verificacion.TotalOk / @_verificacion.Total listos</span>
+                            </div>
+                            <div class="minedu-progress" role="progressbar" aria-valuenow="@PorcentajeVerificacion" aria-valuemin="0" aria-valuemax="100">
+                                <div class="minedu-progress-bar" style="width: @(PorcentajeVerificacion)%"></div>
+                            </div>
+                        </div>
+                        <ul class="minedu-checklist mb-3">
+                            @foreach (var it in _verificacion.Items)
+                            {
+                                <li class="@ClaseChecklist(it.Estado) @(string.IsNullOrWhiteSpace(it.RutaAbrir) ? "" : "minedu-checklist-click")"
+                                    role="@(string.IsNullOrWhiteSpace(it.RutaAbrir) ? null : "button")"
+                                    @onclick="() => AbrirItemChecklist(it)">
+                                    <span class="minedu-check-dot" aria-hidden="true"></span>
+                                    <span>
+                                        <span class="minedu-check-title">@it.Titulo</span>
+                                        <span class="minedu-check-detail"> — @it.Detalle</span>
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    <div class="minedu-split">
+                        <div class="minedu-panel">
+                            <div class="minedu-panel-title">Flujo recomendado</div>
+                            <ol class="minedu-steps mb-0">
+                                <li>Verificar carpeta y evidencias</li>
+                                <li>Completar datos del informe</li>
+                                <li>Generar anexos y documentos 1 y 8</li>
+                                <li>Unificar PDF del entregable</li>
+                            </ol>
+                        </div>
+                        <div class="minedu-panel">
+                            <div class="minedu-panel-title">Registro de actividad</div>
+                            <ul class="minedu-log mb-0">
+                                @foreach (var log in _actividadLog)
+                                { <li>@log</li> }
+                                @if (_actividadLog.Count == 0) { <li>Sin actividad registrada.</li> }
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            }
+
+            @if (_tab == MineduTab.Datos)
+            {
+            <div class="card mb-4">
+                <div class="card-header"><h6><span class="minedu-card-icon"><i class="bi bi-person-badge"></i></span> Perfil de usuario</h6></div>
+                <div class="card-body">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-5">
+                            <label class="form-label form-label-sm">Perfil</label>
+                            <select class="form-select form-select-sm" @bind="_perfilSeleccionado">
+                                @foreach (var p in _perfilesDisponibles)
+                                { <option value="@p">@p</option> }
+                            </select>
+                        </div>
+                        <div class="col-md-7 d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="CargarPerfilAsync">Cargar perfil</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="GuardarPerfilAsync">Guardar perfil actual</button>
+                        </div>
+                    </div>
+                    <p class="form-text mb-0">Guarda OS, sufijo del archivo 8, nombre del servicio y repos GIT habituales.</p>
+                </div>
+            </div>
+
+            <!-- SECCIÓN 1: Datos del entregable -->
+            <div class="card mb-4">
+                <div class="card-header"><h6><span class="minedu-card-icon"><i class="bi bi-journal-text"></i></span> Datos del entregable</h6></div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">N.º de Informe</label>
+                            <div class="input-group">
+                                <input class="form-control" @bind="_datos.NumeroInforme"
+                                       placeholder="001" maxlength="10"/>
+                                <span class="input-group-text text-muted">-@_datos.Anio</span>
+                            </div>
+                            <div class="form-text">Ej: 001, 002, 003…</div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">N.º Entregable</label>
+                            <select class="form-select" @bind="_datos.NumeroEntregable">
+                                <option value="1">1 — Primer</option>
+                                <option value="2">2 — Segundo</option>
+                                <option value="3">3 — Tercer</option>
+                                <option value="4">4 — Cuarto</option>
+                                <option value="5">5 — Quinto</option>
+                                <option value="6">6 — Sexto</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">N.º Orden de Servicio</label>
+                            <input class="form-control" @bind="_datos.NumeroOS"
+                                   placeholder="0003492"/>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">N.º SINAD</label>
+                            <input class="form-control" @bind="_datos.NumeroSinad"
+                                   placeholder="0346458"/>
+                            <div class="form-text">Para el PDF unificado del entregable.</div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Sufijo usuario (archivo 8)</label>
+                            <input class="form-control" @bind="_datos.SufijoUsuarioEntregable"
+                                   placeholder="dalp"/>
+                            <div class="form-text">→ ENTREGABLE_PRODUCTO_<code>@_datos.SufijoUsuarioEntregableEfectivo</code></div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Nombre unificado personal</label>
+                            <input class="form-control" @bind="_datos.NombreUnificadoPersonal"
+                                   placeholder="DAYER_LOPEZ"/>
+                            <div class="form-text">→ <code>@($"{_datos.NombreArchivoUnificadoPersonal}.pdf")</code></div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Año</label>
+                            <input class="form-control" @bind="_datos.Anio" placeholder="2026"/>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Fecha de emisión</label>
+                            <input type="date" class="form-control"
+                                   value="@_datos.FechaEmision.ToString("yyyy-MM-dd")"
+                                   @onchange="e => _datos.FechaEmision = DateTime.Parse(e.Value!.ToString()!)"/>
+                            <div class="form-text text-muted">→ @_datos.FechaEmisionDoc1</div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Fecha notificación OS</label>
+                            <input type="date" class="form-control"
+                                   value="@_datos.FechaNotificacionOS.ToString("yyyy-MM-dd")"
+                                   @onchange="e => _datos.FechaNotificacionOS = DateTime.Parse(e.Value!.ToString()!)"/>
+                            <div class="form-text text-muted">→ @_datos.FechaNotificacionStr</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECCIÓN 2: Repositorios GIT -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6><span class="minedu-card-icon"><i class="bi bi-git"></i></span> Repositorios GIT</h6>
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="AgregarRepo">+ Repo</button>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-3">
+                        Cambia las URLs por las del ticket/branch actual.
+                        Deja en blanco los repos que no apliquen.
+                    </p>
+                    @for (int i = 0; i < _datos.Repositorios.Count; i++)
+                    {
+                        var idx = i;
+                        <div class="row g-2 mb-2 align-items-center">
+                            <div class="col-md-3">
+                                <input class="form-control form-control-sm font-monospace"
+                                       placeholder="Nombre del repo"
+                                       value="@_datos.Repositorios[idx].Nombre"
+                                       @onchange="e => _datos.Repositorios[idx].Nombre = e.Value!.ToString()!"/>
+                            </div>
+                            <div class="col-md-8">
+                                <input class="form-control form-control-sm font-monospace"
+                                       placeholder="https://git.minedu.gob.pe/..."
+                                       value="@_datos.Repositorios[idx].Url"
+                                       @onchange="e => _datos.Repositorios[idx].Url = e.Value!.ToString()!"/>
+                            </div>
+                            <div class="col-md-1">
+                                <button class="btn btn-sm btn-outline-danger"
+                                        @onclick="() => QuitarRepo(idx)">✕</button>
+                            </div>
+                        </div>
+                    }
+                    @if (!_datos.Repositorios.Any())
+                    {
+                        <p class="minedu-empty"><i class="bi bi-inbox"></i> Sin repositorios. Haz clic en "+ Repo".</p>
+                    }
+                </div>
+            </div>
+
+            <!-- SECCIÓN 3: Descripción del Servicio -->
+            <div class="card mb-4">
+                <div class="card-header"><h6><span class="minedu-card-icon"><i class="bi bi-card-text"></i></span> Descripción del servicio</h6></div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Nombre corto del servicio (para ASUNTO)</label>
+                        <input class="form-control" @bind="_datos.NombreServicioCorto"
+                               placeholder="SERVICIO DE DESARROLLO DE SOFTWARE"/>
+                        <div class="form-text">
+                            Aparece en la línea <strong>ASUNTO</strong> de la Carta de Elevación: "Entregable del [nombre corto],"
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label fw-semibold">Nombre / descripción completa del servicio</label>
+                        <textarea class="form-control" rows="4"
+                                  @bind="_datos.DescripcionServicio"
+                                  placeholder="Servicio de desarrollo Full Stack para el análisis técnico..."></textarea>
+                        <div class="form-text">
+                            Se inserta <strong>en negrita entre comillas</strong> en la Carta de Elevación
+                            y <strong>en MAYÚSCULAS</strong> en la cabecera del Entregable.
+                            Cambia por contrato / OS.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            }
+
+            @if (_tab == MineduTab.Evidencias)
+            {
+            <!-- SECCIÓN 3c: Evidencias con Anexos -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6><span class="minedu-card-icon"><i class="bi bi-paperclip"></i></span> Evidencias y anexos</h6>
+                    <button class="btn btn-sm btn-outline-secondary"
+                            @onclick="AgregarEvidencia">+ Evidencia</button>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-3">
+                        Aparecen como bullets en <strong>ambos documentos</strong> y como ítems A, B, C… en el Entregable.
+                        Configura tabla y carpeta PDF para generar cada <strong>ANEXO N</strong> automáticamente.
+                    </p>
+                    @for (int i = 0; i < _datos.Evidencias.Count; i++)
+                    {
+                        var idx = i;
+                        <div class="card border-secondary mb-3">
+                            <div class="card-header d-flex justify-content-between align-items-center py-1 px-2 bg-light"
+                                 role="button" @onclick="() => _evidenciaExpandida = _evidenciaExpandida == idx ? null : idx">
+                                <small class="fw-semibold text-secondary minedu-evidencia-title">
+                                    <i class="bi @IconoFuente(_datos.Evidencias[idx].FuenteTabla)"></i>
+                                    <span>Evidencia @(idx + 1) — ANEXO @(idx + 1)</span>
+                                    @if (_evidenciaExpandida != idx) { <span class="text-muted"> (clic para expandir)</span> }
+                                </small>
+                                <button type="button" class="btn btn-sm btn-outline-danger py-0"
+                                        @onclick:stopPropagation="true"
+                                        @onclick="() => _datos.Evidencias.RemoveAt(idx)">✕</button>
+                            </div>
+                            @if (_evidenciaExpandida == idx)
+                            {
+                            <div class="card-body py-2 px-2">
+                                <div class="mb-2">
+                                    <label class="form-label form-label-sm mb-1">Descripción (texto del bullet)</label>
+                                    <textarea class="form-control form-control-sm" rows="2"
+                                              value="@_datos.Evidencias[idx].Texto"
+                                              @onchange="e => _datos.Evidencias[idx].Texto = e.Value?.ToString() ?? string.Empty"></textarea>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-md-6">
+                                        <label class="form-label form-label-sm mb-1">Origen de la tabla</label>
+                                        <select class="form-select form-select-sm"
+                                                value="@((int)_datos.Evidencias[idx].FuenteTabla)"
+                                                @onchange="e => _datos.Evidencias[idx].FuenteTabla = (FuenteTablaAnexo)int.Parse(e.Value!.ToString()!)">
+                                            <option value="0">Excel o CSV (carpeta ExcelCSV)</option>
+                                            <option value="1">PDFs de reuniones (Meet)</option>
+                                            <option value="2">PDFs de desarrollo (Implements)</option>
+                                            <option value="5">PDFs de pruebas unitarias (Unit Test)</option>
+                                            <option value="6">Solo PDFs de evidencia (Bugs, etc.)</option>
+                                            <option value="3">SonarQube (imágenes → reporte)</option>
+                                            <option value="4">GIT / repositorio (imágenes → ANEXO 7)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label form-label-sm mb-1">Carpeta tabla (ExcelCSV)</label>
+                                        <input class="form-control form-control-sm font-monospace"
+                                               placeholder="ExcelCSV"
+                                               disabled="@(_datos.Evidencias[idx].FuenteTabla != FuenteTablaAnexo.Excel)"
+                                               value="@_datos.Evidencias[idx].CarpetaTabla"
+                                               @onchange="e => _datos.Evidencias[idx].CarpetaTabla = e.Value?.ToString() ?? string.Empty"/>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label form-label-sm mb-1">Archivo tabla (.csv / .xlsx)</label>
+                                        <input class="form-control form-control-sm font-monospace"
+                                               placeholder="Actividades.csv"
+                                               disabled="@(_datos.Evidencias[idx].FuenteTabla != FuenteTablaAnexo.Excel)"
+                                               value="@_datos.Evidencias[idx].ArchivoTabla"
+                                               @onchange="e => _datos.Evidencias[idx].ArchivoTabla = e.Value?.ToString() ?? string.Empty"/>
+                                        <div class="form-text">Solo si origen = Excel. Anexo 1: <code>ExcelCSV\Actividades.csv</code> + PDFs en <code>Task</code>.</div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label form-label-sm mb-1">Carpeta PDFs de evidencia</label>
+                                        <input class="form-control form-control-sm font-monospace"
+                                               placeholder="Task, Meet, Bugs…"
+                                               value="@_datos.Evidencias[idx].CarpetaEvidencias"
+                                               @onchange="e => _datos.Evidencias[idx].CarpetaEvidencias = e.Value?.ToString() ?? string.Empty"/>
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="tabla_@idx"
+                                                   checked="@_datos.Evidencias[idx].IncluirTabla"
+                                                   disabled="@(_datos.Evidencias[idx].FuenteTabla is FuenteTablaAnexo.SonarImagenes or FuenteTablaAnexo.GitImagenes)"
+                                                   @onchange="e => _datos.Evidencias[idx].IncluirTabla = (bool)(e.Value ?? true)"/>
+                                            <label class="form-check-label form-label-sm" for="tabla_@idx">Incluir tabla en el Word</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label form-label-sm mb-1">Ruta PDF del anexo (se llena al generar)</label>
+                                        <input class="form-control form-control-sm font-monospace"
+                                               placeholder="Se genera en Anexos\ANEXO N.pdf"
+                                               value="@_datos.Evidencias[idx].UrlAnexo"
+                                               @onchange="e => _datos.Evidencias[idx].UrlAnexo = e.Value?.ToString() ?? string.Empty"/>
+                                    </div>
+                                </div>
+                            </div>
+                            }
+                        </div>
+                    }
+                    @if (!_datos.Evidencias.Any())
+                    {
+                        <p class="minedu-empty"><i class="bi bi-inbox"></i> Sin evidencias. Haz clic en "+ Evidencia".</p>
+                    }
+                </div>
+            </div>
+
+            <!-- SECCIÓN 3d: Actividades del Servicio (Doc 1) -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6><span class="minedu-card-icon"><i class="bi bi-list-check"></i></span> Actividades del servicio <span class="badge bg-secondary ms-1">Carta</span></h6>
+                    <button class="btn btn-sm btn-outline-secondary"
+                            @onclick="() => _datos.ActividadesBullets.Add(string.Empty)">+ Ítem</button>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-3">
+                        Bullets de "<strong>Que comprende las siguientes actividades:</strong>" en la Carta de Elevación.
+                        Cambian según el contrato / OS.
+                    </p>
+                    @for (int i = 0; i < _datos.ActividadesBullets.Count; i++)
+                    {
+                        var idx = i;
+                        <div class="row g-2 mb-2 align-items-start">
+                            <div class="col-auto pt-1 text-muted" style="width:2rem;">@(idx + 1).</div>
+                            <div class="col">
+                                <textarea class="form-control form-control-sm" rows="2"
+                                          value="@_datos.ActividadesBullets[idx]"
+                                          @onchange="e => _datos.ActividadesBullets[idx] = e.Value?.ToString() ?? string.Empty"></textarea>
+                            </div>
+                            <div class="col-auto">
+                                <button class="btn btn-sm btn-outline-danger"
+                                        @onclick="() => _datos.ActividadesBullets.RemoveAt(idx)">✕</button>
+                            </div>
+                        </div>
+                    }
+                    @if (!_datos.ActividadesBullets.Any())
+                    {
+                        <p class="minedu-empty"><i class="bi bi-inbox"></i> Sin ítems. Haz clic en "+ Ítem".</p>
+                    }
+                </div>
+            </div>
+
+            <!-- SECCIÓN 3b: Slogan del Año -->
+            <div class="card mb-4">
+                <div class="card-header"><h6><span class="minedu-card-icon"><i class="bi bi-quote"></i></span> Slogan del año</h6></div>
+                <div class="card-body">
+                    <label class="form-label fw-semibold">Slogan oficial del año (encabezado de ambos documentos)</label>
+                    <input class="form-control" @bind="_datos.SloganAnio"
+                           placeholder="Año de la Esperanza y el Fortalecimiento de la Democracia"/>
+                    <div class="form-text">
+                        Aparece entre comillas en el <strong>encabezado</strong> de los dos documentos.
+                        Cambia cada año por decreto gubernamental.
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECCIÓN 3f: Anexo SonarQube (capturas) -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h6><span class="minedu-card-icon minedu-card-icon--accent"><i class="bi bi-graph-up"></i></span> Anexo SonarQube</h6>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-3">
+                        Genera un Word/PDF como <strong>ANEXO 6</strong>: reporte consolidado + tus capturas de pantalla.
+                        Sube las imágenes (PNG/JPG) y pulsa <strong>Generar ANEXO</strong>; se insertan en la sección
+                        «EVIDENCIAS DEL SISTEMA (CAPTURAS SONARQUBE)».
+                    </p>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label form-label-sm">Proyecto</label>
+                            <input class="form-control form-control-sm" @bind="_datos.Sonar.Proyecto"/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label form-label-sm">Referencia (línea completa)</label>
+                            <input class="form-control form-control-sm" @bind="_datos.Sonar.Referencia"/>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label form-label-sm">RFC / referencia corta</label>
+                            <input class="form-control form-control-sm" @bind="_datos.Sonar.ReferenciaCorta"/>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label form-label-sm">Responsable</label>
+                            <input class="form-control form-control-sm" @bind="_datos.Sonar.Responsable"/>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label form-label-sm">Modalidad</label>
+                            <input class="form-control form-control-sm" @bind="_datos.Sonar.Modalidad"/>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label form-label-sm">Fecha de emisión del reporte Sonar</label>
+                            <input type="date" class="form-control form-control-sm"
+                                   value="@_datos.Sonar.FechaEmision.ToString("yyyy-MM-dd")"
+                                   @onchange="e => _datos.Sonar.FechaEmision = DateTime.Parse(e.Value!.ToString()!)"/>
+                            <div class="form-text">→ <code>@_datos.Sonar.FechaEmisionTexto</code> (independiente de la fecha del informe arriba).</div>
+                        </div>
+                    </div>
+                    <label class="form-label fw-semibold">Capturas SonarQube</label>
+                    <InputFile OnChange="SubirImagenesSonar" multiple accept="image/*" class="form-control form-control-sm mb-2"/>
+                    <div class="form-text mb-2">
+                        Se guardan en <code>@(string.IsNullOrWhiteSpace(_datos.CarpetaEntregable) ? "…carpeta…" : Path.Combine(_datos.CarpetaEntregable, "Sonar"))</code>.
+                        Orden: por nombre de archivo (01.png, 02.png…). La plantilla admite hasta 7 capturas.
+                    </div>
+                    @if (!string.IsNullOrEmpty(_mensajeSonar))
+                    {
+                        <div class="alert alert-info py-2 small mb-0">@_mensajeSonar</div>
+                    }
+                </div>
+            </div>
+
+            <!-- SECCIÓN 3g: Anexo GIT (capturas repositorio) -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h6><span class="minedu-card-icon"><i class="bi bi-git"></i></span> Anexo GIT</h6>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-3">
+                        Genera <strong>ANEXO 7</strong> como tu plantilla: título, URL del GIT y capturas
+                        (commits, cambios, etc.). Sube las imágenes en orden (01.png, 02.png…) — la plantilla admite hasta <strong>4</strong>.
+                    </p>
+                    <label class="form-label form-label-sm">URL del repositorio GIT</label>
+                    <input class="form-control form-control-sm font-monospace mb-3"
+                           @bind="_datos.Git.UrlGit"
+                           placeholder="https://git.minedu.gob.pe/DESARROLLADOR231_USI"/>
+                    <label class="form-label fw-semibold">Capturas del GIT</label>
+                    <InputFile OnChange="SubirImagenesGit" multiple accept="image/*" class="form-control form-control-sm mb-2"/>
+                    <div class="form-text mb-2">
+                        Carpeta: <code>@(string.IsNullOrWhiteSpace(_datos.CarpetaEntregable) ? "…" : Path.Combine(_datos.CarpetaEntregable, "Git"))</code>
+                    </div>
+                    @if (!string.IsNullOrEmpty(_mensajeGit))
+                    {
+                        <div class="alert alert-info py-2 small mb-0">@_mensajeGit</div>
+                    }
+                </div>
+            </div>
+
+            <!-- SECCIÓN 3e: Carpeta local y anexos (generar) -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h6><span class="minedu-card-icon minedu-card-icon--accent"><i class="bi bi-lightning"></i></span> Generar anexos en carpeta</h6>
+                </div>
+                <div class="card-body">
+                    <label class="form-label fw-semibold">Carpeta local del informe</label>
+                    <input class="form-control font-monospace" @bind="_datos.CarpetaEntregable"
+                           placeholder="D:\Entregables MINEDU\2026\Informe Mayo 2026"/>
+                    <div class="form-text mb-3">
+                        Por cada evidencia se genera <strong>ANEXO N.docx</strong> (título + tabla desde <code>ExcelCSV</code>)
+                        y <strong>ANEXO N.pdf</strong> unificado con los PDF de la subcarpeta indicada.
+                        Anexo 1: tabla desde <code>ExcelCSV\Actividades.csv</code> (no usa el Excel viejo de la raíz); PDFs en <code>Task</code>.
+                        Anexo Meet/reuniones: tabla de 5 columnas desde los PDF de <code>Task … Boards</code>, luego se anexan todos los PDF de la carpeta.
+                        Anexo SonarQube: plantilla + imágenes en <code>Sonar</code>. Anexo GIT: plantilla + imágenes en <code>Git</code>.
+                    </div>
+                    <div class="d-grid">
+                        <button class="btn btn-primary"
+                                disabled="@(_generando || _generandoAnexos)"
+                                @onclick="GenerarAnexos">
+                            @if (_generandoAnexos)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2"></span>
+                                <span>Generando anexos en la carpeta…</span>
+                            }
+                            else
+                            {
+                                <span><i class="bi bi-file-earmark-plus me-1"></i> Generar ANEXO 1 … N</span>
+                            }
+                        </button>
+                    </div>
+                    @if (_resultadoAnexos is not null)
+                    {
+                        <div class="mt-3 small">
+                            @if (_resultadoAnexos.Ok)
+                            {
+                                <div class="alert alert-success py-2 mb-2">✅ Anexos generados correctamente.</div>
+                            }
+                            else
+                            {
+                                <div class="alert alert-warning py-2 mb-2">
+                                    ⚠️ Completado con advertencias:
+                                    <ul class="mb-0 mt-1">@foreach (var e in _resultadoAnexos.Errores) { <li>@e</li> }</ul>
+                                </div>
+                            }
+                            <ul class="list-group list-group-flush">
+                                @foreach (var d in _resultadoAnexos.Detalles)
+                                {
+                                    <li class="list-group-item px-0">
+                                        <strong>Anexo @d.Numero</strong>
+                                        @if (d.Ok)
+                                        {
+                                            <span class="text-success"> — OK</span>
+                                            @if (d.PdfsAdjuntos > 0)
+                                            {
+                                                <span class="text-muted"> (+@d.PdfsAdjuntos PDFs de evidencia)</span>
+                                            }
+                                        }
+                                        @if (!string.IsNullOrEmpty(d.Error))
+                                        {
+                                            <span class="text-danger"> — @d.Error</span>
+                                        }
+                                        @foreach (var av in d.Avisos)
+                                        {
+                                            <div class="text-muted">↳ @av</div>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                            <p class="text-muted mb-0 mt-2">
+                                Los enlaces de anexo en el Entregable se actualizan con la ruta del PDF en <code>Anexos\</code>.
+                                Vuelve a generar el documento 8 para aplicarlos.
+                            </p>
+                        </div>
+                    }
+                </div>
+            </div>
+            }
+
+            @if (_tab == MineduTab.Unificado)
+            {
+            <!-- SECCIÓN 3h: PDF único unificado -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h6><span class="minedu-card-icon minedu-card-icon--success"><i class="bi bi-collection"></i></span> Entregable único (PDF)</h6>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-2">
+                        Elige qué PDF incluir y en qué orden. Pulsa <strong>Actualizar lista</strong> para cargar los de la carpeta
+                        (orden sugerido: 1…8, 3 antes que 2, entregable producto, ANEXO 1…N).
+                    </p>
+                    <p class="mb-2">
+                        Oficial: <code>@($"{_datos.NombreArchivoEntregableUnificado}.pdf")</code><br/>
+                        Copia personal: <code>@($"{_datos.NombreArchivoUnificadoPersonal}.pdf")</code>
+                    </p>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button type="button" class="btn btn-outline-primary btn-sm"
+                                disabled="@(_unificando || string.IsNullOrWhiteSpace(_datos.CarpetaEntregable))"
+                                @onclick="CargarListaPdfUnificado">
+                            <i class="bi bi-arrow-clockwise me-1"></i> Actualizar lista
+                        </button>
+                        @if (_pdfUnificadoLista.Count > 0)
+                        {
+                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="MarcarTodosPdfUnificado">
+                                <i class="bi bi-check-all me-1"></i> Todos
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="DesmarcarTodosPdfUnificado">
+                                <i class="bi bi-x-lg me-1"></i> Ninguno
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="RestaurarOrdenPdfUnificado">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i> Orden sugerido
+                            </button>
+                        }
+                    </div>
+                    @if (_pdfUnificadoLista.Count > 0)
+                    {
+                        <p class="small text-muted mb-2">
+                            <strong>@_pdfUnificadoLista.Count(f => f.Incluido)</strong> de @_pdfUnificadoLista.Count PDF(s) seleccionados.
+                            Usa ↑ ↓ para cambiar el orden de unión.
+                        </p>
+                        <ul id="pdf-unificado-list" class="minedu-pdf-list mb-3">
+                            @for (var i = 0; i < _pdfUnificadoLista.Count; i++)
+                            {
+                                var idx = i;
+                                var item = _pdfUnificadoLista[idx];
+                                <li data-pdf-idx="@idx">
+                                    <span class="minedu-pdf-order">@(idx + 1)</span>
+                                    <input class="form-check-input flex-shrink-0 m-0" type="checkbox"
+                                           checked="@item.Incluido"
+                                           @onchange="e => CambiarInclusionPdf(idx, e)" />
+                                    <span class="small flex-grow-1 text-break">@item.NombreArchivo</span>
+                                    <div class="btn-group btn-group-sm flex-shrink-0">
+                                        <button type="button" class="btn btn-outline-secondary"
+                                                title="Subir" disabled="@(idx == 0)"
+                                                @onclick="() => MoverPdfUnificado(idx, -1)">↑</button>
+                                        <button type="button" class="btn btn-outline-secondary"
+                                                title="Bajar" disabled="@(idx == _pdfUnificadoLista.Count - 1)"
+                                                @onclick="() => MoverPdfUnificado(idx, 1)">↓</button>
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(_mensajeListaUnificado))
+                    {
+                        <div class="alert alert-warning small py-2">@_mensajeListaUnificado</div>
+                    }
+                    <div class="d-grid">
+                        <button class="btn btn-success"
+                                disabled="@(_generando || _generandoAnexos || _unificando || !_pdfUnificadoLista.Any(p => p.Incluido))"
+                                @onclick="UnificarEntregable">
+                            @if (_unificando)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2"></span>
+                                <span>Uniendo PDFs…</span>
+                            }
+                            else
+                            {
+                                <span><i class="bi bi-collection me-1"></i> Generar entregable único PDF</span>
+                            }
+                        </button>
+                    </div>
+                    @if (_resultadoUnificado is not null)
+                    {
+                        <div class="mt-3 small">
+                            @if (_resultadoUnificado.Ok)
+                            {
+                                <div class="alert alert-success py-2 mb-2">
+                                    ✅ <strong>@_resultadoUnificado.TotalPdf</strong> PDF(s) unificados:<br/>
+                                    <strong>Oficial:</strong> <code>@_resultadoUnificado.RutaPdf</code>
+                                    @if (!string.IsNullOrEmpty(_resultadoUnificado.RutaPdfPersonal))
+                                    {
+                                        <br/><strong>Personal:</strong> <code>@_resultadoUnificado.RutaPdfPersonal</code>
+                                    }
+                                    @if (!string.IsNullOrEmpty(_resultadoUnificado.RutaPdf))
+                                    {
+                                        <div class="mt-2 d-flex flex-wrap gap-2">
+                                            <button type="button" class="btn btn-sm btn-outline-success"
+                                                    @onclick="() => AbrirRuta(_resultadoUnificado.RutaPdf)">📂 Abrir oficial</button>
+                                            @if (!string.IsNullOrEmpty(_resultadoUnificado.RutaPdfPersonal))
+                                            {
+                                                <button type="button" class="btn btn-sm btn-outline-success"
+                                                        @onclick="() => AbrirRuta(_resultadoUnificado.RutaPdfPersonal)">📂 Abrir UNIFICADO</button>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                                <ol class="mb-0 ps-3 text-muted">
+                                    @foreach (var f in _resultadoUnificado.ArchivosIncluidos)
+                                    {
+                                        <li>@Path.GetFileName(f)</li>
+                                    }
+                                </ol>
+                            }
+                            else
+                            {
+                                <div class="alert alert-danger py-2 mb-0">@_resultadoUnificado.Error</div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+            }
+
+            @if (_tab == MineduTab.Documentos)
+            {
+            <!-- SECCIÓN 4: SharePoint (en documentos) -->
+            <div class="card mb-4">
+                <div class="card-header"><h6><span class="minedu-card-icon"><i class="bi bi-cloud"></i></span> Ruta SharePoint</h6></div>
+                <div class="card-body">
+                    <label class="form-label fw-semibold">URL de la carpeta del entregable</label>
+                    <textarea class="form-control font-monospace" rows="3"
+                              @bind="_datos.SharePointUrl"
+                              placeholder="https://mineduperu.sharepoint.com/sites/..."></textarea>
+                    <div class="form-text">Pega la URL completa de la carpeta SharePoint de este entregable.</div>
+                </div>
+            </div>
+
+            <!-- Vista previa -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h6><span class="minedu-card-icon"><i class="bi bi-eye"></i></span> Vista previa</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row small">
+                        <div class="col-md-6">
+                            <table class="table table-sm table-borderless mb-0 minedu-preview-table">
+                                <tr><td class="text-muted pe-3">Cabecera Doc 1:</td>
+                                    <td><code>INFORME DE SERVICIO N.º @_datos.CodigoInforme/DALP</code></td></tr>
+                                <tr><td class="text-muted">FECHA Doc 1:</td>
+                                    <td><code>@_datos.FechaEmisionDoc1</code></td></tr>
+                                <tr><td class="text-muted">Ordinal:</td>
+                                    <td><code>@_datos.OrdinalUpper / @_datos.OrdinalTitle / @_datos.OrdinalLower</code></td></tr>
+                            </table>
+                        </div>
+                        <div class="col-md-6">
+                            <table class="table table-sm table-borderless mb-0 minedu-preview-table">
+                                <tr><td class="text-muted pe-3">Notificación:</td>
+                                    <td><code>@_datos.FechaNotificacionStr</code></td></tr>
+                                <tr><td class="text-muted">Firma Doc 2:</td>
+                                    <td><code>@_datos.FechaEmisionDoc2</code></td></tr>
+                                <tr><td class="text-muted">OS:</td>
+                                    <td><code>@_datos.NumeroOS-@_datos.Anio</code></td></tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botones de generación -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <div class="d-grid">
+                        <button class="btn btn-outline-primary btn-lg"
+                                disabled="@_generando" @onclick="() => Generar(1)">
+                            @if (_generando && _docActual == 1)
+                            { <span class="spinner-border spinner-border-sm me-2"></span> }
+                            <i class="bi bi-file-earmark-text me-1"></i> Carta de elevación
+                        </button>
+                        <div class="form-text text-center">1. FORMATO - ELEVA PRODUCTO</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="d-grid">
+                        <button class="btn btn-outline-primary btn-lg"
+                                disabled="@_generando" @onclick="() => Generar(2)">
+                            @if (_generando && _docActual == 2)
+                            { <span class="spinner-border spinner-border-sm me-2"></span> }
+                            <i class="bi bi-file-earmark-richtext me-1"></i> Entregable del producto
+                        </button>
+                        <div class="form-text text-center">
+                            8. ENTREGABLE_PRODUCTO_<code>@_datos.SufijoUsuarioEntregableEfectivo</code>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="d-grid">
+                        <button class="btn btn-primary btn-lg"
+                                disabled="@_generando" @onclick="GenerarAmbos">
+                            @if (_generando && _docActual == 3)
+                            { <span class="spinner-border spinner-border-sm me-2"></span><span>Generando ambos documentos…</span> }
+                            else { <span><i class="bi bi-lightning-charge me-1"></i> Generar ambos documentos</span> }
+                        </button>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <button type="button" class="btn btn-outline-secondary w-100"
+                            disabled="@_generando" @onclick="RefrescarEntregableProductoAsync">
+                        <i class="bi bi-link-45deg me-1"></i> Actualizar entregable (hipervínculos)
+                    </button>
+                </div>
+                <div class="col-md-6">
+                    <button type="button" class="btn btn-outline-secondary w-100" @onclick="CrearZipEntregableAsync">
+                        <i class="bi bi-file-zip me-1"></i> Crear ZIP del entregable
+                    </button>
+                </div>
+            </div>
+
+            <!-- Resultados de descarga -->
+            @if (_resultados.Any())
+            {
+                <div class="card border-success">
+                    <div class="card-header bg-success text-white">
+                        <h6 class="mb-0"><i class="bi bi-check-circle me-1"></i> Documentos listos</h6>
+                    </div>
+                    <div class="card-body">
+                        @if (!_convirtioAPdf)
+                        {
+                            <div class="alert alert-info mb-3">
+                                <strong>ℹ️ Sin LibreOffice</strong> — Se descarga en formato Word (.docx).
+                                Para PDF instala <a href="https://www.libreoffice.org/" target="_blank">LibreOffice</a>.
+                            </div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(_mensajeCarpeta))
+                        {
+                            <div class="alert alert-success mb-3 small">@_mensajeCarpeta</div>
+                        }
+                        <div class="row g-3 minedu-download-grid">
+                            @foreach (var r in _resultados)
+                            {
+                                <div class="col-md-6">
+                                    <div class="card h-100">
+                                        <div class="card-body text-center py-4">
+                                            <div class="minedu-download-icon">
+                                                <i class="bi @(r.EsPdf ? "bi-file-earmark-pdf" : "bi-file-earmark-word")"></i>
+                                            </div>
+                                            <div class="small mb-3 fw-semibold">@r.Nombre</div>
+                                            <button class="btn btn-success btn-sm"
+                                                    @onclick="() => Descargar(r)">
+                                                <i class="bi bi-download me-1"></i> Descargar @(r.EsPdf ? "PDF" : "Word")
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+            }
+
+        </div>
+    </div>
+</div>
