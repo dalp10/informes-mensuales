@@ -148,6 +148,9 @@ public class MineduDatos
     // ──────────────────────── Anexo GIT (ANEXO 7) ─────────────────────────
     public GitAnexoConfig Git { get; set; } = new();
 
+    // ──────────────────────── Búsqueda Azure DevOps ────────────────────────
+    public AzureDevOpsBusquedaConfig Azdo { get; set; } = new();
+
     // ──────────────────────── Carpeta local del entregable ─────────────────
     /// <summary>
     /// Ruta local del informe mensual (ej. D:\Entregables MINEDU\2026\Informe Mayo 2026).
@@ -161,13 +164,13 @@ public class MineduDatos
 
     // ──────────────────────── Helpers (computed) ───────────────────────────
     private static readonly string[] _ordinalTitle =
-        ["", "Primer", "Segundo", "Tercer", "Cuarto", "Quinto", "Sexto", "Séptimo", "Octavo"];
+        ["Único", "Primer", "Segundo", "Tercer", "Cuarto", "Quinto", "Sexto", "Séptimo", "Octavo"];
 
     private static readonly string[] _ordinalUpper =
-        ["", "PRIMER", "SEGUNDO", "TERCER", "CUARTO", "QUINTO", "SEXTO", "SÉPTIMO", "OCTAVO"];
+        ["ÚNICO", "PRIMER", "SEGUNDO", "TERCER", "CUARTO", "QUINTO", "SEXTO", "SÉPTIMO", "OCTAVO"];
 
     private static readonly string[] _ordinalLower =
-        ["", "primer", "segundo", "tercer", "cuarto", "quinto", "sexto", "séptimo", "octavo"];
+        ["único", "primer", "segundo", "tercer", "cuarto", "quinto", "sexto", "séptimo", "octavo"];
 
     private static readonly string[] _meses =
         ["", "enero", "febrero", "marzo", "abril", "mayo", "junio",
@@ -213,9 +216,16 @@ public class MineduDatos
     /// <summary>PDF carta de elevación en la carpeta del entregable.</summary>
     public string NombreArchivoCartaElevacionPdf => "1. FORMATO - ELEVA PRODUCTO.pdf";
 
+    /// <summary>Word carta de elevación en la carpeta del entregable.</summary>
+    public string NombreArchivoCartaElevacionDocx => "1. FORMATO - ELEVA PRODUCTO.docx";
+
     /// <summary>PDF entregable producto en la carpeta del entregable.</summary>
     public string NombreArchivoEntregableProductoPdf =>
         $"8. ENTREGABLE_PRODUCTO_{SufijoUsuarioEntregableEfectivo}.pdf";
+
+    /// <summary>Word entregable producto en la carpeta del entregable.</summary>
+    public string NombreArchivoEntregableProductoDocx =>
+        $"8. ENTREGABLE_PRODUCTO_{SufijoUsuarioEntregableEfectivo}.docx";
 
     public string SufijoUsuarioEntregableEfectivo =>
         string.IsNullOrWhiteSpace(SufijoUsuarioEntregable)

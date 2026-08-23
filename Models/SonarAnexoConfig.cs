@@ -26,4 +26,11 @@ public class SonarAnexoConfig
     public string Responsable { get; set; } = "Dayer Arturo Lopez Piña";
 
     public string Modalidad { get; set; } = "Orden de Servicio";
+
+    /// <summary>Si está activo, se usa <see cref="RutaWordExistente"/> tal cual (con su propio formato)
+    /// en vez de generar el ANEXO 6 desde la plantilla + imágenes.</summary>
+    public bool UsarWordExistente { get; set; }
+
+    /// <summary>Ruta del .docx ya elaborado por el usuario para el ANEXO 6.</summary>
+    public string RutaWordExistente { get; set; } = "";
 }

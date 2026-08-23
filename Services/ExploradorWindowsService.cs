@@ -51,6 +51,55 @@ if ($fb.ShowDialog() -eq 'OK') {{ $fb.SelectedPath }}
         }
     }
 
+    /// <summary>Diálogo nativo de archivo (en el equipo donde corre la app).</summary>
+    public string? SeleccionarArchivo(string? descripcion = null, string? filtro = null, string? rutaInicial = null)
+    {
+        if (!OperatingSystem.IsWindows())
+            return null;
+
+        try
+        {
+            var filtroDialogo = string.IsNullOrWhiteSpace(filtro)
+                ? "Todos los archivos (*.*)|*.*"
+                : filtro.Replace("'", "''", StringComparison.Ordinal);
+            var initDir = !string.IsNullOrWhiteSpace(rutaInicial) && Directory.Exists(Path.GetDirectoryName(rutaInicial) ?? rutaInicial)
+                ? $"$fd.InitialDirectory = '{(Path.GetDirectoryName(rutaInicial) ?? rutaInicial)!.Replace("'", "''", StringComparison.Ordinal)}';"
+                : "";
+
+            var ps = $@"
+Add-Type -AssemblyName System.Windows.Forms
+[System.Windows.Forms.Application]::EnableVisualStyles()
+$fd = New-Object System.Windows.Forms.OpenFileDialog
+$fd.Filter = '{filtroDialogo}'
+$fd.Title = '{(descripcion ?? "Seleccionar archivo").Replace("'", "''", StringComparison.Ordinal)}'
+{initDir}
+if ($fd.ShowDialog() -eq 'OK') {{ $fd.FileName }}
+";
+
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName               = "powershell.exe",
+                Arguments              = $"-NoProfile -STA -Command \"{ps.Replace("\"", "\\\"")}\"",
+                RedirectStandardOutput = true,
+                RedirectStandardError  = true,
+                UseShellExecute        = false,
+                CreateNoWindow         = true,
+            };
+
+            using var proc = System.Diagnostics.Process.Start(psi);
+            if (proc is null)
+                return null;
+
+            var output = proc.StandardOutput.ReadToEnd().Trim();
+            proc.WaitForExit(120_000);
+            return string.IsNullOrWhiteSpace(output) ? null : output;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public bool AbrirCarpeta(string? ruta)
     {
         if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(ruta))

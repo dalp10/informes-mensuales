@@ -56,11 +56,66 @@ internal static class AnexoPlantillaImagenesCore
         foreach (var para in body.Descendants<Wp.Paragraph>())
         {
             var texto = ObtenerTextoParrafo(para).Trim();
-            if (!Regex.IsMatch(texto, @"^ANEXO\s+\d+$", RegexOptions.IgnoreCase))
+            if (!Regex.IsMatch(texto, @"^ANEXO(\s+\d+)?$", RegexOptions.IgnoreCase))
                 continue;
             EstablecerTextoParrafo(para, $"ANEXO {numero}");
             return;
         }
+    }
+
+    /// <summary>
+    /// Inserta al inicio del documento una portada propia (título "ANEXO N" gigante + subtítulo,
+    /// en su propia página) igual a la que generan las plantillas del sistema, seguida de un salto
+    /// de sección para que el contenido original del Word (ya elaborado por el usuario) continúe
+    /// desde la página siguiente sin alterarse.
+    /// </summary>
+    internal static void InsertarPortadaAnexo(Wp.Body body, int numero, string tituloEvidencia)
+    {
+        var tituloMayus = tituloEvidencia.Trim().ToUpperInvariant();
+
+        static Wp.RunProperties FuenteTitulo() => new(
+            new Wp.RunFonts { Ascii = "Arial", HighAnsi = "Arial", ComplexScript = "Arial" },
+            new Wp.Bold(), new Wp.BoldComplexScript(),
+            new Wp.FontSize { Val = "180" }, new Wp.FontSizeComplexScript { Val = "180" });
+
+        static Wp.RunProperties FuenteSubtitulo() => new(
+            new Wp.RunFonts { Ascii = "Arial", HighAnsi = "Arial" },
+            new Wp.Bold(),
+            new Wp.FontSize { Val = "24" }, new Wp.FontSizeComplexScript { Val = "24" });
+
+        static Wp.Paragraph ParrafoCentrado(Wp.RunProperties rPr, string? texto = null)
+        {
+            var ppr = new Wp.ParagraphProperties(
+                new Wp.SpacingBetweenLines { After = "200", Line = "240", LineRule = Wp.LineSpacingRuleValues.Auto },
+                new Wp.Justification { Val = Wp.JustificationValues.Center },
+                (Wp.RunProperties)rPr.CloneNode(true));
+            var para = new Wp.Paragraph(ppr);
+            if (texto is not null)
+                para.Append(new Wp.Run((Wp.RunProperties)rPr.CloneNode(true), new Wp.Text(texto)));
+            return para;
+        }
+
+        var portada = new List<OpenXmlElement>
+        {
+            ParrafoCentrado(FuenteTitulo()),
+            ParrafoCentrado(FuenteTitulo()),
+            ParrafoCentrado(FuenteTitulo(), $"ANEXO {numero}"),
+            ParrafoCentrado(FuenteSubtitulo(), tituloMayus),
+            ParrafoCentrado(FuenteSubtitulo()),
+            ParrafoCentrado(FuenteSubtitulo()),
+        };
+
+        var sectPrFinal = body.Elements<Wp.SectionProperties>().FirstOrDefault();
+        var sectPrPortada = sectPrFinal is not null
+            ? (Wp.SectionProperties)sectPrFinal.CloneNode(true)
+            : new Wp.SectionProperties(
+                new Wp.PageSize { Width = 11906, Height = 16838 },
+                new Wp.PageMargin { Top = 1440, Right = 1440, Bottom = 1440, Left = 1440, Header = 708, Footer = 708, Gutter = 0 });
+
+        portada.Add(new Wp.Paragraph(new Wp.ParagraphProperties(sectPrPortada)));
+
+        for (int i = portada.Count - 1; i >= 0; i--)
+            body.InsertAt(portada[i], 0);
     }
 
     internal static void ReemplazarTituloEvidencia(

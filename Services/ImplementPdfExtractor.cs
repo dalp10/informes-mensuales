@@ -15,8 +15,16 @@ public class ImplementPdfExtractor
         "Descripción",
     ];
 
-    private static readonly Regex RxArchivoTask = new(
-        @"Task\s+(\d+)_\s*(.+?)(?:\s*-\s*Boards|\s*-\s*An[aá]lisis|\s*-\s*Estimaci|\s*-\s*Desarrollo|\s*-\s*ATENCION|\s*-\s*RFC)",
+    // Nombre de archivo generado por AzureDevOpsService: "{TipoWorkItem} {Id}_ {Titulo}.pdf" —
+    // TipoWorkItem es "Task" para actividades o "Bug" para incidencias (carpeta Bugs).
+    private static readonly Regex RxArchivo = new(
+        @"^(?:Task|Bug)\s+(\d+)_\s*(.+)\.pdf$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    // Corta un sufijo de convención de nombre si está presente (ej. "- ATENCION BUGS QA (fecha)");
+    // si el título no trae ninguno de estos marcadores (caso típico de Bugs), se conserva completo.
+    private static readonly Regex RxCorteSufijo = new(
+        @"\s*-\s*(?:Boards|An[aá]lisis|Estimaci\w*|Desarrollo|ATENCION\w*|RFC)\b.*$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private readonly PdfReaderService _pdf;
@@ -35,13 +43,13 @@ public class ImplementPdfExtractor
             return ImplementTablaResult.Fallo($"No existe la carpeta: {carpeta}");
 
         var pdfs = Directory.GetFiles(carpeta, "*.pdf", SearchOption.AllDirectories)
-            .Where(p => RxArchivoTask.IsMatch(Path.GetFileName(p)))
+            .Where(p => RxArchivo.IsMatch(Path.GetFileName(p)))
             .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         if (pdfs.Count == 0)
             return ImplementTablaResult.Fallo(
-                $"No se encontraron PDFs Task NNNNN_... en '{subcarpeta}'. Revise la carpeta Implements.");
+                $"No se encontraron PDFs «Task N_...» o «Bug N_...» en '{subcarpeta}'.");
 
         var filasPorId = new Dictionary<string, ImplementFila>(StringComparer.OrdinalIgnoreCase);
 
@@ -70,11 +78,11 @@ public class ImplementPdfExtractor
     private ImplementFila? ExtraerDesdePdf(string rutaPdf)
     {
         var nombre = Path.GetFileName(rutaPdf);
-        var m = RxArchivoTask.Match(nombre);
+        var m = RxArchivo.Match(nombre);
         if (!m.Success) return null;
 
         var id     = m.Groups[1].Value;
-        var titulo = m.Groups[2].Value;
+        var titulo = RxCorteSufijo.Replace(m.Groups[2].Value, "").Trim();
 
         var texto = LeerTextoPdf(rutaPdf);
         var fecha = ReunionTextoHelper.ExtraerFechaPreferida(texto);

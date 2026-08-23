@@ -93,6 +93,31 @@ public class MineduDocumentService
         return ruta;
     }
 
+    /// <summary>
+    /// Guarda el .docx generado (antes de convertir a PDF) en <see cref="MineduDatos.CarpetaEntregable"/>.
+    /// </summary>
+    public string? GuardarDocxEnCarpetaEntregable(MineduDatos datos, string nombreArchivo, byte[] docxBytes)
+    {
+        if (string.IsNullOrWhiteSpace(datos.CarpetaEntregable) || docxBytes.Length == 0)
+            return null;
+
+        var carpeta = datos.CarpetaEntregable.Trim();
+        Directory.CreateDirectory(carpeta);
+
+        var ruta = Path.Combine(carpeta, nombreArchivo);
+        try
+        {
+            File.WriteAllBytes(ruta, docxBytes);
+            _logger.LogInformation("Word guardado en carpeta del entregable: {Ruta}", ruta);
+            return ruta;
+        }
+        catch (IOException ex)
+        {
+            _logger.LogWarning(ex, "No se pudo guardar el .docx (¿archivo abierto?): {Ruta}", ruta);
+            return null;
+        }
+    }
+
     // ─────────────────────────────────────────────────────────────────────
     //  DOC 1: Carta de Elevación del Producto
     // ─────────────────────────────────────────────────────────────────────

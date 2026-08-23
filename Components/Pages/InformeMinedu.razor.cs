@@ -24,6 +24,7 @@ public partial class InformeMinedu : ComponentBase, IDisposable
     [Inject] private EmpaquetadoEntregableService EmpaquetadoService { get; set; } = null!;
     [Inject] private SalidasMantenimientoService SalidasService { get; set; } = null!;
     [Inject] private PerfilUsuarioService PerfilService { get; set; } = null!;
+    [Inject] private AzureDevOpsService AzdoService { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
     [Inject] private ILogger<InformeMinedu> Logger { get; set; } = null!;
 
@@ -37,6 +38,8 @@ public partial class InformeMinedu : ComponentBase, IDisposable
     private bool _generando;
     private bool _generandoAnexos;
     private int _docActual;
+    private string? _anexoPasoActual;
+    private string? _docPasoActual;
     private string _error = "";
     private string _info = "";
     private bool _convirtioAPdf;
@@ -55,6 +58,7 @@ public partial class InformeMinedu : ComponentBase, IDisposable
     private List<string> _carpetasRecientes = [];
     private int? _evidenciaExpandida;
     private DotNetObjectReference<InformeMinedu>? _dotNetRef;
+    private Timer? _autosaveTimer;
     private bool _pdfDragInit;
     private bool _flujoCompletoEnCurso;
     private FlujoCompletoResult? _flujoCompleto;
@@ -64,6 +68,34 @@ public partial class InformeMinedu : ComponentBase, IDisposable
     private bool _cargandoVistaPrevia;
     private string _perfilSeleccionado = "Predeterminado";
     private List<string> _perfilesDisponibles = [];
+    private List<MesDisponible> _mesesDisponibles = [];
+    private bool _cambiandoMes;
+
+    private record MesDisponible(string Nombre, string Ruta, bool TieneConfig);
+    private string _azdoIdOUrl = "";
+    private bool _azdoImprimiendo;
+    private bool _azdoOk;
+    private string _azdoMensaje = "";
+    private string? _azdoUltimaRuta;
+    private bool _azdoBuscando;
+    private bool _azdoBusquedaOk;
+    private string _azdoMensajeBusqueda = "";
+    private List<AzdoResultadoItem> _azdoResultados = [];
+    private bool _azdoImprimiendoLote;
+    private int _azdoProgresoLote;
+    private int _azdoTotalLote;
+    private string _azdoMensajeLote = "";
+    private bool _azdoGenerandoCsv;
+    private bool _azdoCsvOk;
+    private string _azdoMensajeCsv = "";
+    private string _azdoCategoriaCsv = "Task";
+    private string _azdoNombreArchivoCsv = "";
+
+    private class AzdoResultadoItem(WorkItemResumen item)
+    {
+        public WorkItemResumen Item { get; } = item;
+        public bool Seleccionado { get; set; } = true;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -71,6 +103,7 @@ public partial class InformeMinedu : ComponentBase, IDisposable
         {
             _dotNetRef = DotNetObjectReference.Create(this);
             await CargarBorradorYNavegadorAsync();
+            CargarMesesDisponibles();
             _perfilesDisponibles = PerfilService.ListarNombres();
             if (_perfilesDisponibles.Count == 0)
                 _perfilesDisponibles = ["Predeterminado"];
@@ -83,6 +116,12 @@ public partial class InformeMinedu : ComponentBase, IDisposable
             LogActividad(cap.PuedePdf
                 ? $"PDF: {cap.Descripcion}"
                 : "PDF: instala LibreOffice para generar PDF automáticamente.");
+
+            // Autoguardado periódico del borrador: para no perder lo escrito si se cierra
+            // la pestaña o falla la conexión sin haber usado una acción que ya guarda (carpeta,
+            // generar documento, etc.).
+            _autosaveTimer = new Timer(async _ => await InvokeAsync(GuardarBorradorAsync),
+                null, TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(20));
         }
 
         if (_tab == MineduTab.Unificado && _pdfUnificadoLista.Count > 0 && !_pdfDragInit)
@@ -96,7 +135,11 @@ public partial class InformeMinedu : ComponentBase, IDisposable
         }
     }
 
-    public void Dispose() => _dotNetRef?.Dispose();
+    public void Dispose()
+    {
+        _dotNetRef?.Dispose();
+        _autosaveTimer?.Dispose();
+    }
 
     [JSInvokable]
     public void OnPdfDragDrop(int fromIndex, int toIndex) => MoverPdfArrastrado(fromIndex, toIndex);
@@ -187,7 +230,85 @@ public partial class InformeMinedu : ComponentBase, IDisposable
     {
         _datos.CarpetaEntregable = ruta;
         await GuardarBorradorAsync();
+        CargarMesesDisponibles();
         await VerificarCarpetaAsync();
+    }
+
+    /// <summary>Escanea las carpetas hermanas de la carpeta actual (los meses del año).</summary>
+    private void CargarMesesDisponibles()
+    {
+        _mesesDisponibles = [];
+        try
+        {
+            var actual = _datos.CarpetaEntregable?.Trim();
+            if (string.IsNullOrWhiteSpace(actual)) return;
+            var padre = Path.GetDirectoryName(actual.TrimEnd('\\'));
+            if (padre is null || !Directory.Exists(padre)) return;
+
+            _mesesDisponibles = Directory.GetDirectories(padre)
+                .OrderBy(Directory.GetCreationTime)
+                .Select(d => new MesDisponible(
+                    Path.GetFileName(d),
+                    d,
+                    File.Exists(PersistenciaService.RutaConfig(d))))
+                .ToList();
+        }
+        catch { /* unidad no disponible: sin selector de meses */ }
+    }
+
+    /// <summary>
+    /// Cambia al mes elegido: guarda automáticamente la config del mes actual en su carpeta
+    /// (para no perder lo editado) y carga la config del mes destino si existe.
+    /// </summary>
+    private async Task CambiarMesAsync(string ruta)
+    {
+        if (string.IsNullOrWhiteSpace(ruta) ||
+            string.Equals(ruta.TrimEnd('\\'), _datos.CarpetaEntregable?.Trim().TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _cambiandoMes = true;
+        try
+        {
+            var carpetaActual = _datos.CarpetaEntregable?.Trim() ?? "";
+            if (Directory.Exists(carpetaActual))
+            {
+                try
+                {
+                    await PersistenciaService.GuardarEnCarpetaAsync(carpetaActual, _datos, _pdfUnificadoLista);
+                    LogActividad($"Config de {Path.GetFileName(carpetaActual)} guardada antes de cambiar de mes.");
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogWarning(ex, "No se pudo guardar la config del mes actual antes de cambiar");
+                }
+            }
+
+            var cfg = await PersistenciaService.CargarDesdeCarpetaAsync(ruta);
+            if (cfg is not null)
+            {
+                AplicarDatos(cfg.Datos);
+                _pdfUnificadoLista = cfg.PdfUnificado?.Count > 0 ? cfg.PdfUnificado : [];
+                await ToastAsync($"Configuración de {Path.GetFileName(ruta)} cargada.", "success");
+            }
+            else
+            {
+                _pdfUnificadoLista = [];
+                await ToastAsync($"{Path.GetFileName(ruta)} no tiene configuración guardada; se mantienen los datos actuales. Ajusta fechas y número de informe.", "warning");
+            }
+
+            _datos.CarpetaEntregable = ruta;
+            _verificacion = null;
+            _resultadoAnexos = null;
+            _resultadoUnificado = null;
+            _flujoCompleto = null;
+            await GuardarBorradorAsync();
+            CargarMesesDisponibles();
+            LogActividad($"Mes activo: {Path.GetFileName(ruta)}");
+        }
+        finally
+        {
+            _cambiandoMes = false;
+        }
     }
 
     private async Task GuardarBorradorAsync()
@@ -268,6 +389,7 @@ public partial class InformeMinedu : ComponentBase, IDisposable
         _datos.Repositorios = src.Repositorios;
         _datos.Sonar = src.Sonar;
         _datos.Git = src.Git;
+        _datos.Azdo = src.Azdo;
         _datos.SufijoUsuarioEntregable = src.SufijoUsuarioEntregable;
         _datos.NombreUnificadoPersonal = src.NombreUnificadoPersonal;
     }
@@ -366,6 +488,14 @@ public partial class InformeMinedu : ComponentBase, IDisposable
         LogActividad($"Carpeta seleccionada: {ruta}");
     }
 
+    private void SeleccionarCarpetaCopiarOrigen()
+    {
+        var ruta = ExploradorService.SeleccionarCarpeta("Carpeta del mes anterior", _carpetaCopiarOrigen);
+        if (string.IsNullOrWhiteSpace(ruta))
+            return;
+        _carpetaCopiarOrigen = ruta;
+    }
+
     private async Task CrearEstructuraCarpetasAsync()
     {
         var r = CarpetaService.CrearEstructura(_datos.CarpetaEntregable);
@@ -385,6 +515,15 @@ public partial class InformeMinedu : ComponentBase, IDisposable
             _error = "Indica la carpeta del mes anterior.";
             return;
         }
+
+        var hayDatosCargados = !string.IsNullOrWhiteSpace(_datos.CarpetaEntregable) || _datos.Evidencias.Count > 0;
+        if (hayDatosCargados)
+        {
+            var confirmar = await JS.InvokeAsync<bool>("confirm",
+                "Esto reemplazará los datos actuales del formulario (evidencias, actividades, etc.) con los de la carpeta indicada. La carpeta del entregable actual se conserva. ¿Continuar?");
+            if (!confirmar) return;
+        }
+
         try
         {
             var cfg = await PersistenciaService.CargarDesdeCarpetaAsync(_carpetaCopiarOrigen);
@@ -393,7 +532,11 @@ public partial class InformeMinedu : ComponentBase, IDisposable
                 await ToastAsync("No hay entregable.config.json en esa carpeta.", "warning");
                 return;
             }
+            // Se conserva la carpeta del entregable ACTUAL: "copiar config" trae ajustes del mes
+            // anterior para reusarlos en el mes nuevo, no debe cambiar a qué carpeta apunta la app.
+            var carpetaActual = _datos.CarpetaEntregable;
             AplicarDatos(cfg.Datos);
+            _datos.CarpetaEntregable = carpetaActual;
             if (cfg.PdfUnificado?.Count > 0)
                 _pdfUnificadoLista = cfg.PdfUnificado;
             await ToastAsync("Datos copiados. Ajusta número de informe y fechas.", "success");
@@ -427,8 +570,35 @@ public partial class InformeMinedu : ComponentBase, IDisposable
             _error = "No se pudo abrir la ruta indicada.";
     }
 
+    private bool _confirmVisible;
+    private string _confirmAccion = "";
+    private TaskCompletionSource<bool>? _confirmTcs;
+
+    /// <summary>
+    /// Confirma con el usuario la carpeta/mes antes de generar o sobrescribir archivos —
+    /// para no repetir el error de generar/sobrescribir el mes equivocado por confusión.
+    /// Muestra un modal propio (no el confirm() nativo del navegador).
+    /// </summary>
+    private Task<bool> ConfirmarCarpetaAsync(string accion)
+    {
+        _confirmAccion = accion;
+        _confirmTcs = new TaskCompletionSource<bool>();
+        _confirmVisible = true;
+        StateHasChanged();
+        return _confirmTcs.Task;
+    }
+
+    private void ResolverConfirmacion(bool resultado)
+    {
+        _confirmVisible = false;
+        _confirmTcs?.TrySetResult(resultado);
+        _confirmTcs = null;
+    }
+
     private async Task GenerarFlujoCompletoAsync()
     {
+        if (!await ConfirmarCarpetaAsync("generar el entregable completo")) return;
+
         _error = "";
         _flujoCompleto = null;
         _flujoCompletoEnCurso = true;
@@ -568,6 +738,26 @@ public partial class InformeMinedu : ComponentBase, IDisposable
     {
         if (i >= 0 && i < _datos.Repositorios.Count)
             _datos.Repositorios.RemoveAt(i);
+    }
+
+    private void SeleccionarWordSonarExistente()
+    {
+        var ruta = ExploradorService.SeleccionarArchivo(
+            "Selecciona el .docx del ANEXO 6 ya elaborado",
+            "Documentos Word (*.docx)|*.docx",
+            _datos.Sonar.RutaWordExistente);
+        if (string.IsNullOrWhiteSpace(ruta)) return;
+        _datos.Sonar.RutaWordExistente = ruta;
+    }
+
+    private void SeleccionarWordGitExistente()
+    {
+        var ruta = ExploradorService.SeleccionarArchivo(
+            "Selecciona el .docx del ANEXO 7 ya elaborado",
+            "Documentos Word (*.docx)|*.docx",
+            _datos.Git.RutaWordExistente);
+        if (string.IsNullOrWhiteSpace(ruta)) return;
+        _datos.Git.RutaWordExistente = ruta;
     }
 
     private async Task SubirImagenesSonar(InputFileChangeEventArgs e)
@@ -715,6 +905,8 @@ public partial class InformeMinedu : ComponentBase, IDisposable
 
     private async Task GenerarAnexos()
     {
+        if (!await ConfirmarCarpetaAsync("generar los anexos")) return;
+
         _error = "";
         _resultadoAnexos = null;
         NormalizarCarpetasTablaEvidencias();
@@ -730,9 +922,15 @@ public partial class InformeMinedu : ComponentBase, IDisposable
             return;
         }
         _generandoAnexos = true;
+        _anexoPasoActual = "Preparando anexos…";
         try
         {
-            _resultadoAnexos = await AnexoService.GenerarTodosAsync(_datos);
+            var progress = new Progress<string>(msg =>
+            {
+                _anexoPasoActual = msg;
+                InvokeAsync(StateHasChanged);
+            });
+            _resultadoAnexos = await AnexoService.GenerarTodosAsync(_datos, progress);
             LogActividad(_resultadoAnexos.Ok ? "Anexos generados OK." : "Anexos con advertencias.");
             await ToastAsync(_resultadoAnexos.Ok ? "Anexos listos." : "Anexos con avisos.", _resultadoAnexos.Ok ? "success" : "warning");
         }
@@ -744,6 +942,7 @@ public partial class InformeMinedu : ComponentBase, IDisposable
         finally
         {
             _generandoAnexos = false;
+            _anexoPasoActual = null;
         }
     }
 
@@ -754,6 +953,8 @@ public partial class InformeMinedu : ComponentBase, IDisposable
             _error = "Completa los datos y verifica la carpeta antes de generar.";
             return;
         }
+        if (!await ConfirmarCarpetaAsync(doc == 1 ? "generar la Carta de elevación" : "generar el Entregable del producto"))
+            return;
         if (!PdfConversionService.ObtenerCapacidad().PuedePdf)
             await ToastAsync("Sin LibreOffice/Word: se generará .docx.", "warning");
 
@@ -769,16 +970,30 @@ public partial class InformeMinedu : ComponentBase, IDisposable
             string nombreCarpeta;
             if (doc == 1)
             {
+                _docPasoActual = "Generando Word de la Carta de elevación…";
+                StateHasChanged();
+                var docxBytes = await MineduService.GenerarCartaElevacionAsync(_datos);
+                MineduService.GuardarDocxEnCarpetaEntregable(_datos, _datos.NombreArchivoCartaElevacionDocx, docxBytes);
+                _docPasoActual = "Convirtiendo a PDF…";
+                StateHasChanged();
                 result = await MineduService.GenerarCartaElevacionPdfAsync(_datos);
                 nombreCarpeta = _datos.NombreArchivoCartaElevacionPdf;
                 nombre = result.EsPdf ? nombreCarpeta : $"1_CartaElevacion_{_datos.NumeroInforme}_{_datos.Anio}{result.Extension}";
             }
             else
             {
+                _docPasoActual = "Generando Word del Entregable del producto…";
+                StateHasChanged();
+                var docxBytes = await MineduService.GenerarEntregableAsync(_datos);
+                MineduService.GuardarDocxEnCarpetaEntregable(_datos, _datos.NombreArchivoEntregableProductoDocx, docxBytes);
+                _docPasoActual = "Convirtiendo a PDF…";
+                StateHasChanged();
                 result = await MineduService.GenerarEntregablePdfAsync(_datos);
                 nombreCarpeta = _datos.NombreArchivoEntregableProductoPdf;
                 nombre = result.EsPdf ? nombreCarpeta : $"8_Entregable_{_datos.OrdinalTitle}_{_datos.Anio}{result.Extension}";
             }
+            _docPasoActual = "Guardando en la carpeta del entregable…";
+            StateHasChanged();
             _convirtioAPdf = result.EsPdf;
             _resultados.Add(new ResultadoDoc(nombre, result.Bytes, result.MimeType, result.EsPdf));
             _mensajeCarpeta = MensajeGuardadoEnCarpeta(
@@ -797,12 +1012,14 @@ public partial class InformeMinedu : ComponentBase, IDisposable
         {
             _generando = false;
             _docActual = 0;
+            _docPasoActual = null;
         }
     }
 
     private async Task GenerarAmbos()
     {
         if (!PuedeGenerarDocumentos()) { _error = "Completa datos y carpeta."; return; }
+        if (!await ConfirmarCarpetaAsync("generar ambos documentos")) return;
         _error = "";
         _mensajeCarpeta = "";
         _resultados = [];
@@ -810,6 +1027,16 @@ public partial class InformeMinedu : ComponentBase, IDisposable
         _docActual = 3;
         try
         {
+            _docPasoActual = "Generando Word de ambos documentos…";
+            StateHasChanged();
+            var docxResultados = await Task.WhenAll(
+                MineduService.GenerarCartaElevacionAsync(_datos),
+                MineduService.GenerarEntregableAsync(_datos));
+            MineduService.GuardarDocxEnCarpetaEntregable(_datos, _datos.NombreArchivoCartaElevacionDocx, docxResultados[0]);
+            MineduService.GuardarDocxEnCarpetaEntregable(_datos, _datos.NombreArchivoEntregableProductoDocx, docxResultados[1]);
+
+            _docPasoActual = "Convirtiendo ambos a PDF…";
+            StateHasChanged();
             var resultados = await Task.WhenAll(
                 MineduService.GenerarCartaElevacionPdfAsync(_datos),
                 MineduService.GenerarEntregablePdfAsync(_datos));
@@ -817,6 +1044,8 @@ public partial class InformeMinedu : ComponentBase, IDisposable
             var r2 = resultados[1];
             var nombre1 = _datos.NombreArchivoCartaElevacionPdf;
             var nombre8 = _datos.NombreArchivoEntregableProductoPdf;
+            _docPasoActual = "Guardando en la carpeta del entregable…";
+            StateHasChanged();
             _convirtioAPdf = r1.EsPdf || r2.EsPdf;
             _resultados =
             [
@@ -837,6 +1066,7 @@ public partial class InformeMinedu : ComponentBase, IDisposable
         {
             _generando = false;
             _docActual = 0;
+            _docPasoActual = null;
         }
     }
 
@@ -851,6 +1081,210 @@ public partial class InformeMinedu : ComponentBase, IDisposable
         if (ruta is not null) return $"Guardado en carpeta: {nombreArchivo}";
         if (!esPdf) return $"No se guardó {nombreArchivo} (requiere PDF / LibreOffice).";
         return "";
+    }
+
+    /// <summary>Verifica que la carpeta del entregable esté indicada y exista en disco.</summary>
+    private bool ValidarCarpetaEntregable(out string mensajeError)
+    {
+        if (string.IsNullOrWhiteSpace(_datos.CarpetaEntregable))
+        {
+            mensajeError = "Indica primero la carpeta del entregable.";
+            return false;
+        }
+        if (!Directory.Exists(_datos.CarpetaEntregable.Trim()))
+        {
+            mensajeError = "La carpeta del entregable no existe. Ve a la pestaña Inicio y usa \"Crear carpetas\".";
+            return false;
+        }
+        mensajeError = "";
+        return true;
+    }
+
+    /// <summary>Verifica que el rango de fechas de búsqueda de Azure DevOps sea coherente.</summary>
+    private bool ValidarRangoFechasAzdo(out string mensajeError)
+    {
+        var desde = _datos.Azdo.FechaDesde;
+        var hastaNullable = _datos.Azdo.FechaHasta;
+        if (desde is null)
+        {
+            mensajeError = "Indica la fecha 'desde'.";
+            return false;
+        }
+        if (hastaNullable.HasValue && hastaNullable.Value.Date < desde.Value.Date)
+        {
+            mensajeError = "La fecha 'hasta' no puede ser anterior a 'desde'.";
+            return false;
+        }
+        var hasta = hastaNullable ?? desde.Value;
+        if ((hasta.Date - desde.Value.Date).TotalDays > 366)
+        {
+            mensajeError = "El rango de fechas es muy amplio (máx. 1 año). Acótalo para no traer resultados de más.";
+            return false;
+        }
+        mensajeError = "";
+        return true;
+    }
+
+    private async Task ImprimirWorkItemAzureDevOpsAsync()
+    {
+        if (!ValidarCarpetaEntregable(out var errorCarpeta))
+        {
+            _azdoOk = false;
+            _azdoMensaje = errorCarpeta;
+            return;
+        }
+        _azdoImprimiendo = true;
+        _azdoMensaje = "";
+        _azdoUltimaRuta = null;
+        try
+        {
+            var r = await AzdoService.ImprimirWorkItemComoPdfAsync(_datos, _azdoIdOUrl);
+            _azdoOk = r.Ok;
+            if (r.Ok)
+            {
+                _azdoUltimaRuta = r.RutaArchivo;
+                _azdoMensaje = $"PDF guardado: {Path.GetFileName(r.RutaArchivo)}";
+                LogActividad($"Azure DevOps: work item {r.WorkItemId} impreso a PDF.");
+                await ToastAsync("Work item impreso a PDF.", "success");
+            }
+            else
+            {
+                _azdoMensaje = r.Error ?? "No se pudo generar el PDF.";
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error imprimiendo work item de Azure DevOps");
+            _azdoOk = false;
+            _azdoMensaje = "Error: " + ex.Message;
+        }
+        finally
+        {
+            _azdoImprimiendo = false;
+        }
+    }
+
+    private void MarcarTodosResultadosAzdo(bool valor)
+    {
+        foreach (var r in _azdoResultados) r.Seleccionado = valor;
+    }
+
+    private async Task BuscarWorkItemsAzureDevOpsAsync()
+    {
+        _azdoBuscando = true;
+        _azdoMensajeBusqueda = "";
+        _azdoResultados = [];
+        _azdoMensajeLote = "";
+        try
+        {
+            if (!ValidarRangoFechasAzdo(out var errorFechas))
+            {
+                _azdoBusquedaOk = false;
+                _azdoMensajeBusqueda = errorFechas;
+                return;
+            }
+            var items = await AzdoService.BuscarWorkItemsAsync(_datos.Azdo.AssignedTo, _datos.Azdo.FechaDesde!.Value, _datos.Azdo.FechaHasta);
+            _azdoResultados = items.Select(i => new AzdoResultadoItem(i)).ToList();
+            _azdoBusquedaOk = true;
+            _azdoMensajeBusqueda = items.Count == 0
+                ? "Sin resultados para esos filtros."
+                : $"{items.Count} work item(s) encontrado(s).";
+            LogActividad($"Azure DevOps: búsqueda con {items.Count} resultado(s).");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error buscando work items de Azure DevOps");
+            _azdoBusquedaOk = false;
+            _azdoMensajeBusqueda = "Error: " + ex.Message;
+        }
+        finally
+        {
+            _azdoBuscando = false;
+        }
+    }
+
+    private const int UmbralConfirmacionLote = 20;
+
+    private async Task ImprimirSeleccionadosAzureDevOpsAsync()
+    {
+        if (!ValidarCarpetaEntregable(out var errorCarpeta))
+        {
+            _azdoMensajeLote = errorCarpeta;
+            return;
+        }
+        var seleccionados = _azdoResultados.Where(r => r.Seleccionado).ToList();
+        if (seleccionados.Count == 0) return;
+
+        if (seleccionados.Count > UmbralConfirmacionLote)
+        {
+            var confirmar = await JS.InvokeAsync<bool>("confirm",
+                $"Vas a generar {seleccionados.Count} PDF(s). Esto puede tardar varios minutos. ¿Continuar?");
+            if (!confirmar) return;
+        }
+
+        _azdoImprimiendoLote = true;
+        _azdoTotalLote = seleccionados.Count;
+        _azdoProgresoLote = 0;
+        _azdoMensajeLote = "";
+        var exitos = 0;
+        var fallos = new List<string>();
+        try
+        {
+            foreach (var item in seleccionados)
+            {
+                _azdoProgresoLote++;
+                StateHasChanged();
+                var r = await AzdoService.ImprimirWorkItemComoPdfAsync(_datos, item.Item.Id.ToString());
+                if (r.Ok) exitos++;
+                else fallos.Add($"{item.Item.Id}: {r.Error}");
+            }
+            _azdoMensajeLote = $"{exitos}/{seleccionados.Count} PDF(s) generado(s)." +
+                (fallos.Count > 0 ? "\nErrores:\n" + string.Join("\n", fallos) : "");
+            LogActividad($"Azure DevOps: lote impreso ({exitos}/{seleccionados.Count}).");
+            await ToastAsync(fallos.Count == 0 ? "Lote impreso." : "Lote impreso con errores.", fallos.Count == 0 ? "success" : "warning");
+        }
+        finally
+        {
+            _azdoImprimiendoLote = false;
+        }
+    }
+
+    private async Task GenerarActividadesCsvAsync()
+    {
+        if (!ValidarCarpetaEntregable(out var errorCarpeta))
+        {
+            _azdoCsvOk = false;
+            _azdoMensajeCsv = errorCarpeta;
+            return;
+        }
+        if (!ValidarRangoFechasAzdo(out var errorFechas))
+        {
+            _azdoCsvOk = false;
+            _azdoMensajeCsv = errorFechas;
+            return;
+        }
+        _azdoGenerandoCsv = true;
+        _azdoMensajeCsv = "";
+        try
+        {
+            var nombreArchivo = string.IsNullOrWhiteSpace(_azdoNombreArchivoCsv) ? null : _azdoNombreArchivoCsv.Trim();
+            var ruta = await AzdoService.GenerarActividadesCsvAsync(_datos, _datos.Azdo.AssignedTo, _datos.Azdo.FechaDesde!.Value,
+                _datos.Azdo.FechaHasta, _azdoCategoriaCsv, nombreArchivo);
+            _azdoCsvOk = true;
+            _azdoMensajeCsv = $"CSV generado: {ruta}";
+            LogActividad($"Azure DevOps: CSV generado ({_azdoCategoriaCsv}).");
+            await ToastAsync("CSV generado.", "success");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error generando CSV de Azure DevOps");
+            _azdoCsvOk = false;
+            _azdoMensajeCsv = "Error: " + ex.Message;
+        }
+        finally
+        {
+            _azdoGenerandoCsv = false;
+        }
     }
 
     private record ResultadoDoc(string Nombre, byte[] Bytes, string MimeType, bool EsPdf);

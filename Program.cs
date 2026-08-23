@@ -3,6 +3,10 @@ using InformesMensuales.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// User Secrets solo se cargan solos en Development; la app también se lanza como exe
+// (entorno Production) y el PAT de Azure DevOps debe estar disponible igual.
+builder.Configuration.AddUserSecrets<InformesMensuales.Components.App>(optional: true);
+
 // ── Servicios de generación de informes ──────────────────────────────
 builder.Services.AddScoped<ExcelReaderService>();
 builder.Services.AddScoped<PdfReaderService>();
@@ -29,6 +33,14 @@ builder.Services.AddScoped<EmpaquetadoEntregableService>();
 builder.Services.AddScoped<VistaPreviaCsvService>();
 builder.Services.AddScoped<SalidasMantenimientoService>();
 builder.Services.AddScoped<AnexoGeneratorService>();
+builder.Services.AddScoped<AzureDevOpsService>();
+builder.Services.AddHttpClient("AzureDevOps")
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    {
+        // El servidor on-prem de Minedu usa un certificado emitido por su propia CA interna (OTIC),
+        // no confiable por el almacén de Windows de esta máquina.
+        ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator,
+    });
 
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o =>
 {

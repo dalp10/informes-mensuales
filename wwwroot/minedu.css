@@ -509,6 +509,21 @@ main article.content {
     background: rgba(26, 58, 92, 0.06);
 }
 
+.minedu-chip--activo {
+    background: var(--minedu-navy);
+    border-color: var(--minedu-navy);
+    color: #fff;
+    cursor: default;
+}
+
+.minedu-chip--activo:hover {
+    background: var(--minedu-navy);
+}
+
+.minedu-chip:disabled {
+    opacity: 1;
+}
+
 /* Evidencias acordeón */
 .minedu-app .card.border-secondary {
     border-color: var(--minedu-border) !important;
@@ -767,4 +782,535 @@ main article.content {
 .minedu-app .badge.bg-secondary {
     background: var(--minedu-navy) !important;
     font-weight: 600;
+}
+
+/* ════════════════════════ Animaciones ════════════════════════ */
+
+@keyframes minedu-slide-in {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes minedu-fade-up {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes minedu-shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-5px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+}
+
+@keyframes minedu-pop {
+    0%   { opacity: 0; transform: scale(0.92); }
+    60%  { transform: scale(1.03); }
+    100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes minedu-shimmer {
+    from { background-position: -200% 0; }
+    to   { background-position: 200% 0; }
+}
+
+@keyframes minedu-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.65; }
+}
+
+@keyframes minedu-dot-blink {
+    0%, 80%, 100% { opacity: 0.25; transform: scale(0.85); }
+    40% { opacity: 1; transform: scale(1); }
+}
+
+/* Mensajes de validación: entrada animada */
+.minedu-app .alert {
+    animation: minedu-slide-in 0.28s ease-out;
+}
+
+.minedu-app .alert-danger {
+    animation: minedu-slide-in 0.28s ease-out, minedu-shake 0.45s ease-in-out 0.28s;
+}
+
+.minedu-app .text-danger.small,
+.minedu-app .small.text-danger,
+.minedu-app div.text-danger {
+    animation: minedu-slide-in 0.25s ease-out, minedu-shake 0.4s ease-in-out 0.25s;
+}
+
+.minedu-app .text-success.small,
+.minedu-app .small.text-success,
+.minedu-app div.text-success {
+    animation: minedu-pop 0.35s ease-out;
+}
+
+.minedu-app .invalid-feedback,
+.minedu-app .form-text.text-danger {
+    animation: minedu-slide-in 0.25s ease-out;
+}
+
+/* Contenido de pestañas y tarjetas: aparición suave al cambiar de tab */
+.minedu-app .card {
+    animation: minedu-fade-up 0.32s ease-out both;
+}
+
+.minedu-app .card:nth-of-type(2) { animation-delay: 0.05s; }
+.minedu-app .card:nth-of-type(3) { animation-delay: 0.1s; }
+.minedu-app .card:nth-of-type(4) { animation-delay: 0.15s; }
+.minedu-app .card:nth-of-type(5) { animation-delay: 0.2s; }
+
+/* El acordeón de evidencias no debe re-animarse al expandir/colapsar */
+.minedu-app .card .card.border-secondary {
+    animation: none;
+}
+
+/* Checklist y pasos del flujo: entrada escalonada */
+.minedu-checklist li,
+.minedu-app .list-unstyled li {
+    animation: minedu-slide-in 0.25s ease-out both;
+}
+
+.minedu-checklist li:nth-child(1) { animation-delay: 0.02s; }
+.minedu-checklist li:nth-child(2) { animation-delay: 0.05s; }
+.minedu-checklist li:nth-child(3) { animation-delay: 0.08s; }
+.minedu-checklist li:nth-child(4) { animation-delay: 0.11s; }
+.minedu-checklist li:nth-child(5) { animation-delay: 0.14s; }
+.minedu-checklist li:nth-child(n+6) { animation-delay: 0.17s; }
+
+/* Barra de progreso: shimmer mientras avanza */
+.minedu-progress-bar,
+.minedu-app .progress-bar {
+    background-image: linear-gradient(
+        90deg,
+        var(--minedu-navy) 0%,
+        #3d7ab5 35%,
+        #6ba3d6 50%,
+        #3d7ab5 65%,
+        var(--minedu-navy) 100%
+    );
+    background-size: 200% 100%;
+    animation: minedu-shimmer 1.6s linear infinite;
+    transition: width 0.4s ease;
+}
+
+/* Botones en estado de carga (deshabilitados con spinner): pulso sutil */
+.minedu-app .btn:disabled:has(.spinner-border) {
+    animation: minedu-pulse 1.4s ease-in-out infinite;
+    cursor: progress;
+}
+
+.minedu-app .btn .spinner-border {
+    animation-duration: 0.65s;
+}
+
+/* Filas de resultados (tabla Azure DevOps, PDFs): entrada suave */
+.minedu-app .table tbody tr {
+    animation: minedu-slide-in 0.22s ease-out both;
+}
+
+.minedu-app .table tbody tr:nth-child(1) { animation-delay: 0.02s; }
+.minedu-app .table tbody tr:nth-child(2) { animation-delay: 0.04s; }
+.minedu-app .table tbody tr:nth-child(3) { animation-delay: 0.06s; }
+.minedu-app .table tbody tr:nth-child(4) { animation-delay: 0.08s; }
+.minedu-app .table tbody tr:nth-child(5) { animation-delay: 0.1s; }
+
+/* Toasts: entrada desde la derecha */
+#informes-toast-container .toast {
+    animation: minedu-toast-in 0.3s ease-out;
+}
+
+@keyframes minedu-toast-in {
+    from { opacity: 0; transform: translateX(24px); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+
+/* Indicador "trabajando…" con puntos animados (úsalo junto a un texto de espera) */
+.minedu-working-dots {
+    display: inline-flex;
+    gap: 3px;
+    margin-left: 4px;
+    vertical-align: middle;
+}
+
+.minedu-working-dots span {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: minedu-dot-blink 1.2s infinite;
+}
+
+.minedu-working-dots span:nth-child(2) { animation-delay: 0.2s; }
+.minedu-working-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+/* Chips y wizard: micro-interacciones */
+.minedu-chip:active {
+    transform: scale(0.96);
+}
+
+.minedu-wizard-step {
+    transition: background 0.25s ease, color 0.25s ease, transform 0.2s ease;
+}
+
+.minedu-wizard-step.active {
+    transform: scale(1.12);
+}
+
+/* Hero: brillo diagonal sutil */
+.minedu-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.05) 45%, transparent 60%);
+    background-size: 250% 100%;
+    animation: minedu-shimmer 7s linear infinite;
+    pointer-events: none;
+}
+
+/* Paso del flujo en ejecución: resaltado con pulso */
+.minedu-paso-activo {
+    color: var(--minedu-navy);
+    font-weight: 600;
+    animation: minedu-pulse 1.4s ease-in-out infinite;
+}
+
+.minedu-paso-activo .spinner-border {
+    color: var(--minedu-navy);
+    --bs-spinner-border-width: 0.14em;
+}
+
+/* ════════════════════ Pulido visual (capa 2) ════════════════════ */
+
+/* Scrollbars finos y elegantes en listas internas */
+.minedu-checklist::-webkit-scrollbar,
+.minedu-log::-webkit-scrollbar,
+.minedu-pdf-list::-webkit-scrollbar,
+.minedu-app .table-responsive::-webkit-scrollbar,
+.minedu-app [style*="overflow-y: auto"]::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.minedu-checklist::-webkit-scrollbar-track,
+.minedu-log::-webkit-scrollbar-track,
+.minedu-pdf-list::-webkit-scrollbar-track,
+.minedu-app [style*="overflow-y: auto"]::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.minedu-checklist::-webkit-scrollbar-thumb,
+.minedu-log::-webkit-scrollbar-thumb,
+.minedu-pdf-list::-webkit-scrollbar-thumb,
+.minedu-app [style*="overflow-y: auto"]::-webkit-scrollbar-thumb {
+    background: #c3cede;
+    border-radius: 999px;
+}
+
+.minedu-checklist::-webkit-scrollbar-thumb:hover,
+.minedu-pdf-list::-webkit-scrollbar-thumb:hover {
+    background: var(--minedu-navy);
+}
+
+/* Selección de texto con identidad institucional */
+.minedu-app ::selection {
+    background: rgba(26, 58, 92, 0.18);
+}
+
+/* Inputs: transición suave al enfocar + leve elevación */
+.minedu-app .form-control,
+.minedu-app .form-select {
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.minedu-app .form-control:hover:not(:focus):not(:disabled),
+.minedu-app .form-select:hover:not(:focus):not(:disabled) {
+    border-color: #b6c3d4;
+}
+
+/* Checkboxes: color institucional + pop al marcar */
+.minedu-app .form-check-input {
+    border-color: #b6c3d4;
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+    cursor: pointer;
+}
+
+.minedu-app .form-check-input:checked {
+    background-color: var(--minedu-navy);
+    border-color: var(--minedu-navy);
+    animation: minedu-pop 0.25s ease-out;
+}
+
+.minedu-app .form-check-input:focus {
+    box-shadow: 0 0 0 3px rgba(26, 58, 92, 0.15);
+}
+
+.minedu-app .form-check-label {
+    cursor: pointer;
+}
+
+/* Alertas con icono automático */
+.minedu-app .alert-danger::before,
+.minedu-app .alert-info::before {
+    font-family: 'bootstrap-icons';
+    margin-right: 0.5rem;
+    font-size: 1rem;
+    vertical-align: -0.12em;
+}
+
+.minedu-app .alert-danger::before { content: '\f33a'; } /* exclamation-triangle-fill */
+.minedu-app .alert-info::before   { content: '\f431'; } /* info-circle-fill */
+
+/* Botones: efecto de presión con flash */
+.minedu-app .btn {
+    position: relative;
+    overflow: hidden;
+}
+
+.minedu-app .btn:active:not(:disabled) {
+    transform: translateY(0) scale(0.98);
+}
+
+/* Barra de progreso: estado final (verde al completar, rojo si falló) */
+.minedu-progress-bar--done {
+    background-image: linear-gradient(90deg, var(--minedu-success), #12a86b) !important;
+    animation: none !important;
+    box-shadow: 0 0 8px rgba(13, 122, 78, 0.45);
+}
+
+.minedu-progress-bar--err {
+    background-image: linear-gradient(90deg, var(--minedu-danger), #dc2626) !important;
+    animation: none !important;
+}
+
+/* Registro de actividad: la entrada más reciente destella */
+@keyframes minedu-flash {
+    0%   { background: rgba(26, 58, 92, 0.1); }
+    100% { background: transparent; }
+}
+
+.minedu-log li:first-child {
+    animation: minedu-slide-in 0.25s ease-out, minedu-flash 1.6s ease-out;
+}
+
+/* Estados vacíos: icono flotando suave */
+@keyframes minedu-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+}
+
+.minedu-empty .bi {
+    animation: minedu-float 2.6s ease-in-out infinite;
+}
+
+/* Chips: entrada escalonada */
+.minedu-chip {
+    animation: minedu-pop 0.3s ease-out both;
+}
+
+.minedu-chips .minedu-chip:nth-child(2) { animation-delay: 0.06s; }
+.minedu-chips .minedu-chip:nth-child(3) { animation-delay: 0.12s; }
+.minedu-chips .minedu-chip:nth-child(n+4) { animation-delay: 0.18s; }
+
+/* Acordeón de evidencias: hover con acento y flecha animada */
+.minedu-app .card.border-secondary > .card-header {
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.minedu-app .card.border-secondary > .card-header:hover {
+    background: rgba(26, 58, 92, 0.05);
+}
+
+.minedu-app .card.border-secondary > .card-header:hover .minedu-evidencia-title {
+    color: var(--minedu-navy);
+}
+
+/* Foco visible accesible en toda la app */
+.minedu-app .btn:focus-visible,
+.minedu-app .minedu-tab:focus-visible,
+.minedu-app .minedu-chip:focus-visible {
+    outline: 2px solid var(--minedu-navy);
+    outline-offset: 2px;
+}
+
+/* Tabs: transición del indicador activo */
+.minedu-tab {
+    transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.minedu-tab.active {
+    animation: minedu-pop 0.25s ease-out;
+}
+
+/* Downloads: icono rebota al pasar el cursor */
+.minedu-download-grid .card:hover .minedu-download-icon {
+    animation: minedu-float 0.9s ease-in-out infinite;
+}
+
+/* ════════════════════ Modal de confirmación (mes/carpeta) ════════════════════ */
+
+.minedu-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 40, 64, 0.55);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1080;
+    padding: 1rem;
+    animation: minedu-backdrop-in 0.2s ease-out;
+}
+
+@keyframes minedu-backdrop-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+.minedu-modal {
+    background: var(--minedu-surface);
+    border-radius: var(--minedu-radius-lg);
+    box-shadow: 0 20px 60px rgba(15, 40, 64, 0.35);
+    max-width: 30rem;
+    width: 100%;
+    padding: 1.75rem;
+    text-align: center;
+    animation: minedu-modal-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes minedu-modal-in {
+    from { opacity: 0; transform: translateY(-16px) scale(0.96); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.minedu-modal-icon {
+    width: 3.25rem;
+    height: 3.25rem;
+    margin: 0 auto 0.85rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(26, 58, 92, 0.1);
+    color: var(--minedu-navy);
+    font-size: 1.5rem;
+    animation: minedu-pop 0.35s ease-out 0.1s both;
+}
+
+.minedu-modal-title {
+    font-weight: 700;
+    color: var(--minedu-navy-dark);
+    margin-bottom: 0.5rem;
+}
+
+.minedu-modal-text {
+    color: var(--minedu-muted);
+    font-size: 0.9375rem;
+    margin-bottom: 0.85rem;
+}
+
+.minedu-modal-carpeta {
+    background: var(--minedu-bg);
+    border: 1px solid var(--minedu-border);
+    border-radius: var(--minedu-radius);
+    padding: 0.85rem 1rem;
+    margin-bottom: 1rem;
+    text-align: left;
+}
+
+.minedu-modal-mes {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 700;
+    font-size: 1.0625rem;
+    color: var(--minedu-navy-dark);
+}
+
+.minedu-modal-mes .bi {
+    color: var(--minedu-gold);
+    font-size: 1.1rem;
+}
+
+.minedu-modal-ruta {
+    font-family: ui-monospace, 'Cascadia Code', monospace;
+    font-size: 0.75rem;
+    color: var(--minedu-muted);
+    margin-top: 0.3rem;
+    word-break: break-all;
+}
+
+.minedu-modal-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    background: #fffbeb;
+    color: var(--minedu-warning);
+    border-left: 3px solid var(--minedu-warning);
+    border-radius: 6px;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.8125rem;
+    text-align: left;
+    margin-bottom: 1.25rem;
+}
+
+.minedu-modal-warning .bi {
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+}
+
+.minedu-modal-actions {
+    display: flex;
+    gap: 0.6rem;
+    justify-content: center;
+}
+
+.minedu-modal-actions .btn {
+    flex: 1;
+}
+
+/* Caja de estado "generando…" con detalle en vivo, usada fuera del flujo completo
+   (Generar anexos, Carta de elevación, Entregable, Generar ambos). */
+.minedu-status-progreso {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    background: var(--minedu-bg);
+    border: 1px solid var(--minedu-border);
+    border-left: 3px solid var(--minedu-navy);
+    border-radius: var(--minedu-radius);
+    padding: 0.65rem 0.9rem;
+    margin-top: 0.85rem;
+    animation: minedu-fade-up 0.25s ease-out;
+}
+
+.minedu-status-progreso .spinner-border {
+    color: var(--minedu-navy);
+    --bs-spinner-border-width: 0.14em;
+    flex-shrink: 0;
+}
+
+.minedu-status-progreso span {
+    color: var(--minedu-navy);
+    font-weight: 600;
+    font-size: 0.85rem;
+    animation: minedu-pulse 1.4s ease-in-out infinite;
+}
+
+@media (max-width: 420px) {
+    .minedu-modal-actions {
+        flex-direction: column;
+    }
+}
+
+/* Accesibilidad: respetar preferencia de menos movimiento */
+@media (prefers-reduced-motion: reduce) {
+    .minedu-app *,
+    .minedu-app *::before,
+    .minedu-app *::after,
+    #informes-toast-container .toast {
+        animation: none !important;
+        transition: none !important;
+    }
 }

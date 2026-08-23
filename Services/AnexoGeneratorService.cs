@@ -46,7 +46,7 @@ public class AnexoGeneratorService
         _logger              = logger;
     }
 
-    public async Task<AnexoGeneracionResult> GenerarTodosAsync(MineduDatos datos)
+    public async Task<AnexoGeneracionResult> GenerarTodosAsync(MineduDatos datos, IProgress<string>? progress = null)
     {
         if (string.IsNullOrWhiteSpace(datos.CarpetaEntregable))
             return AnexoGeneracionResult.Error("Indica la carpeta del entregable (ej. D:\\Entregables MINEDU\\2026\\Informe Mayo 2026).");
@@ -69,6 +69,9 @@ public class AnexoGeneratorService
         {
             var numero = i + 1;
             var item   = datos.Evidencias[i];
+
+            var textoItem = string.IsNullOrWhiteSpace(item.Texto) ? "" : $": {item.Texto}";
+            progress?.Report($"Generando ANEXO {numero}/{datos.Evidencias.Count}{textoItem}…");
 
             try
             {
@@ -184,7 +187,19 @@ public class AnexoGeneratorService
         }
 
         byte[] docxBytes;
-        if (item.FuenteTabla == FuenteTablaAnexo.SonarImagenes)
+        if (item.FuenteTabla == FuenteTablaAnexo.SonarImagenes && datos.Sonar.UsarWordExistente)
+        {
+            var rutaWord = (datos.Sonar.RutaWordExistente ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(rutaWord) || !File.Exists(rutaWord))
+            {
+                detalle.Error = $"No se encontró el Word indicado para el ANEXO {numero}: «{rutaWord}».";
+                return detalle;
+            }
+
+            docxBytes = EstamparNumeroAnexoEnWordExistente(await File.ReadAllBytesAsync(rutaWord), numero, item.Texto);
+            detalle.Avisos.Add($"ANEXO {numero}: se usó el Word ya elaborado ({Path.GetFileName(rutaWord)}), sin generar desde la plantilla.");
+        }
+        else if (item.FuenteTabla == FuenteTablaAnexo.SonarImagenes)
         {
             var imagenes = SonarAnexoBuilderService.ListarImagenesCarpeta(
                 datos.CarpetaEntregable, item.CarpetaEvidencias);
@@ -205,6 +220,18 @@ public class AnexoGeneratorService
             if (sonar.ImagenesEncontradas > 0)
                 detalle.Avisos.Add(
                     $"{sonar.ImagenesInsertadas} captura(s) SonarQube insertada(s) (de {sonar.ImagenesEncontradas} imagen(es) en carpeta).");
+        }
+        else if (item.FuenteTabla == FuenteTablaAnexo.GitImagenes && datos.Git.UsarWordExistente)
+        {
+            var rutaWord = (datos.Git.RutaWordExistente ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(rutaWord) || !File.Exists(rutaWord))
+            {
+                detalle.Error = $"No se encontró el Word indicado para el ANEXO {numero}: «{rutaWord}».";
+                return detalle;
+            }
+
+            docxBytes = EstamparNumeroAnexoEnWordExistente(await File.ReadAllBytesAsync(rutaWord), numero, item.Texto);
+            detalle.Avisos.Add($"ANEXO {numero}: se usó el Word ya elaborado ({Path.GetFileName(rutaWord)}), sin generar desde la plantilla.");
         }
         else if (item.FuenteTabla == FuenteTablaAnexo.GitImagenes)
         {
@@ -447,6 +474,28 @@ public class AnexoGeneratorService
             else if (tabla is not null)
                 tabla.Remove();
 
+            doc.MainDocumentPart.Document.Save();
+        }
+
+        return ms.ToArray();
+    }
+
+    /// <summary>
+    /// Antepone una portada "ANEXO {numero}" + título de la evidencia (en su propia página, seguida de
+    /// un salto de sección) a un Word ya elaborado por el usuario (bypass de plantilla), para que tenga
+    /// la misma portada numerada que los anexos generados desde la plantilla, sin alterar su contenido.
+    /// </summary>
+    private static byte[] EstamparNumeroAnexoEnWordExistente(byte[] bytes, int numero, string tituloEvidencia)
+    {
+        using var ms = new MemoryStream();
+        ms.Write(bytes, 0, bytes.Length);
+        ms.Position = 0;
+
+        using (var doc = WordprocessingDocument.Open(ms, true))
+        {
+            var body = doc.MainDocumentPart!.Document.Body!;
+            AnexoPlantillaImagenesCore.ReemplazarNumeroAnexo(body, numero);
+            AnexoPlantillaImagenesCore.InsertarPortadaAnexo(body, numero, tituloEvidencia);
             doc.MainDocumentPart.Document.Save();
         }
 

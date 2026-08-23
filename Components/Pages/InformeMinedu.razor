@@ -4,6 +4,41 @@
 <PageTitle>Informe MINEDU — Entregable Mensual</PageTitle>
 
 <div class="container py-4 minedu-app">
+
+    @if (_confirmVisible)
+    {
+        <div class="minedu-modal-backdrop" @onclick="() => ResolverConfirmacion(false)">
+            <div class="minedu-modal" @onclick:stopPropagation="true">
+                <div class="minedu-modal-icon">
+                    <i class="bi bi-calendar-check"></i>
+                </div>
+                <h5 class="minedu-modal-title">Confirmar mes del entregable</h5>
+                <p class="minedu-modal-text">
+                    Vas a <strong>@_confirmAccion</strong> para:
+                </p>
+                <div class="minedu-modal-carpeta">
+                    <div class="minedu-modal-mes">
+                        <i class="bi bi-folder-fill"></i>
+                        @(string.IsNullOrWhiteSpace(_datos.CarpetaEntregable) ? "(sin carpeta indicada)" : Path.GetFileName(_datos.CarpetaEntregable.Trim().TrimEnd('\\')))
+                    </div>
+                    <div class="minedu-modal-ruta">@_datos.CarpetaEntregable</div>
+                </div>
+                <p class="minedu-modal-warning">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    Esto sobrescribirá los archivos existentes en esa carpeta. Verifica que sea el mes correcto antes de continuar.
+                </p>
+                <div class="minedu-modal-actions">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => ResolverConfirmacion(false)">
+                        Cancelar
+                    </button>
+                    <button type="button" class="btn btn-primary" @onclick="() => ResolverConfirmacion(true)">
+                        <i class="bi bi-check-circle"></i> Sí, es correcto — continuar
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+
     <div class="row justify-content-center">
         <div class="col-12">
 
@@ -85,6 +120,32 @@
                                 </div>
                             </div>
                         }
+                        @if (_mesesDisponibles.Count > 0)
+                        {
+                            <div class="col-12">
+                                <label class="form-label">
+                                    Cambiar de mes
+                                    <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" title="Actualizar lista de meses"
+                                            @onclick="CargarMesesDisponibles"><i class="bi bi-arrow-clockwise"></i></button>
+                                </label>
+                                <div class="minedu-chips">
+                                    @foreach (var mes in _mesesDisponibles)
+                                    {
+                                        var esActual = string.Equals(mes.Ruta.TrimEnd('\\'), _datos.CarpetaEntregable?.Trim().TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+                                        <button type="button" class="minedu-chip @(esActual ? "minedu-chip--activo" : "")"
+                                                disabled="@(esActual || _cambiandoMes)"
+                                                @onclick="() => CambiarMesAsync(mes.Ruta)">
+                                            @if (mes.TieneConfig) { <i class="bi bi-check-circle-fill me-1" style="font-size:0.7rem;"></i> }
+                                            @mes.Nombre
+                                        </button>
+                                    }
+                                </div>
+                                <div class="form-text">
+                                    Al cambiar de mes se guarda automáticamente la configuración del mes actual y se carga la del mes elegido.
+                                    <i class="bi bi-check-circle-fill" style="font-size:0.7rem;"></i> = tiene configuración guardada.
+                                </div>
+                            </div>
+                        }
                     </div>
                     <div class="minedu-wizard mb-3">
                         <div class="minedu-wizard-steps">
@@ -139,8 +200,13 @@
                     <div class="row g-2 mb-3">
                         <div class="col-md-8">
                             <label class="form-label form-label-sm">Copiar desde mes anterior</label>
-                            <input class="form-control form-control-sm font-monospace" @bind="_carpetaCopiarOrigen"
-                                   placeholder="D:\Entregables MINEDU\2026\Informe Abril 2026"/>
+                            <div class="input-group input-group-sm">
+                                <input class="form-control font-monospace" @bind="_carpetaCopiarOrigen"
+                                       placeholder="D:\Entregables MINEDU\2026\Informe Abril 2026"/>
+                                <button type="button" class="btn btn-outline-secondary" @onclick="SeleccionarCarpetaCopiarOrigen" title="Examinar carpeta">
+                                    <i class="bi bi-folder2-open"></i>
+                                </button>
+                            </div>
                         </div>
                         <div class="col-md-4 d-flex align-items-end">
                             <button type="button" class="btn btn-outline-primary btn-sm w-100" @onclick="CopiarDesdeCarpetaAnteriorAsync">
@@ -157,14 +223,23 @@
                                 <span>@PorcentajeFlujo%</span>
                             </div>
                             <div class="minedu-progress">
-                                <div class="minedu-progress-bar" style="width: @(PorcentajeFlujo)%"></div>
+                                <div class="minedu-progress-bar @(PorcentajeFlujo >= 100 ? "minedu-progress-bar--done" : !string.IsNullOrEmpty(_flujoCompleto?.Error) ? "minedu-progress-bar--err" : "")"
+                                     style="width: @(Math.Max(PorcentajeFlujo, string.IsNullOrEmpty(_flujoCompleto?.Error) ? PorcentajeFlujo : 100))%"></div>
                             </div>
                             @if (_flujoCompleto?.Pasos.Count > 0)
                             {
-                                <ul class="small text-muted mb-0 mt-2 ps-3">
-                                    @foreach (var p in _flujoCompleto.Pasos)
+                                <ul class="small text-muted mb-0 mt-2 ps-3 minedu-flujo-pasos">
+                                    @for (int pi = 0; pi < _flujoCompleto.Pasos.Count; pi++)
                                     {
-                                        <li class="@(p.Ok ? "text-success" : "text-danger")">@p.Nombre — @(p.Detalle ?? (p.Ok ? "OK" : "Error"))</li>
+                                        var p = _flujoCompleto.Pasos[pi];
+                                        var esUltimoEnCurso = _flujoCompletoEnCurso && pi == _flujoCompleto.Pasos.Count - 1;
+                                        <li class="@(esUltimoEnCurso ? "minedu-paso-activo" : p.Ok ? "text-success" : "text-danger")">
+                                            @if (esUltimoEnCurso)
+                                            {
+                                                <span class="spinner-border spinner-border-sm me-1" style="width:0.7rem;height:0.7rem;"></span>
+                                            }
+                                            @p.Nombre — @(p.Detalle ?? (p.Ok ? "OK" : "Error"))
+                                        </li>
                                     }
                                 </ul>
                             }
@@ -176,6 +251,10 @@
                             @if (_cargandoVistaPrevia) { <span class="spinner-border spinner-border-sm me-1"></span> }
                             <i class="bi bi-table me-1"></i> Vista previa Actividades.csv
                         </button>
+                        <div class="form-text mt-1">
+                            El archivo debe llamarse <code>Actividades.csv</code> y estar en
+                            <code>@(string.IsNullOrWhiteSpace(_datos.CarpetaEntregable) ? "<carpeta del entregable>" : _datos.CarpetaEntregable)\ExcelCSV\Actividades.csv</code>.
+                        </div>
                         @if (_vistaPreviaCsv is not null)
                         {
                             @if (!_vistaPreviaCsv.Ok)
@@ -278,7 +357,7 @@
                         <div class="col-md-4">
                             <label class="form-label fw-semibold">N.º de Informe</label>
                             <div class="input-group">
-                                <input class="form-control" @bind="_datos.NumeroInforme"
+                                <input class="form-control" @bind="_datos.NumeroInforme" @bind:event="oninput"
                                        placeholder="001" maxlength="10"/>
                                 <span class="input-group-text text-muted">-@_datos.Anio</span>
                             </div>
@@ -288,6 +367,7 @@
                         <div class="col-md-4">
                             <label class="form-label fw-semibold">N.º Entregable</label>
                             <select class="form-select" @bind="_datos.NumeroEntregable">
+                                <option value="0">Único</option>
                                 <option value="1">1 — Primer</option>
                                 <option value="2">2 — Segundo</option>
                                 <option value="3">3 — Tercer</option>
@@ -299,34 +379,34 @@
 
                         <div class="col-md-4">
                             <label class="form-label fw-semibold">N.º Orden de Servicio</label>
-                            <input class="form-control" @bind="_datos.NumeroOS"
+                            <input class="form-control" @bind="_datos.NumeroOS" @bind:event="oninput"
                                    placeholder="0003492"/>
                         </div>
 
                         <div class="col-md-4">
                             <label class="form-label fw-semibold">N.º SINAD</label>
-                            <input class="form-control" @bind="_datos.NumeroSinad"
+                            <input class="form-control" @bind="_datos.NumeroSinad" @bind:event="oninput"
                                    placeholder="0346458"/>
                             <div class="form-text">Para el PDF unificado del entregable.</div>
                         </div>
 
                         <div class="col-md-4">
                             <label class="form-label fw-semibold">Sufijo usuario (archivo 8)</label>
-                            <input class="form-control" @bind="_datos.SufijoUsuarioEntregable"
+                            <input class="form-control" @bind="_datos.SufijoUsuarioEntregable" @bind:event="oninput"
                                    placeholder="dalp"/>
                             <div class="form-text">→ ENTREGABLE_PRODUCTO_<code>@_datos.SufijoUsuarioEntregableEfectivo</code></div>
                         </div>
 
                         <div class="col-md-4">
                             <label class="form-label fw-semibold">Nombre unificado personal</label>
-                            <input class="form-control" @bind="_datos.NombreUnificadoPersonal"
+                            <input class="form-control" @bind="_datos.NombreUnificadoPersonal" @bind:event="oninput"
                                    placeholder="DAYER_LOPEZ"/>
                             <div class="form-text">→ <code>@($"{_datos.NombreArchivoUnificadoPersonal}.pdf")</code></div>
                         </div>
 
                         <div class="col-md-4">
                             <label class="form-label fw-semibold">Año</label>
-                            <input class="form-control" @bind="_datos.Anio" placeholder="2026"/>
+                            <input class="form-control" @bind="_datos.Anio" @bind:event="oninput" placeholder="2026"/>
                         </div>
 
                         <div class="col-md-4">
@@ -394,7 +474,7 @@
                 <div class="card-body">
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Nombre corto del servicio (para ASUNTO)</label>
-                        <input class="form-control" @bind="_datos.NombreServicioCorto"
+                        <input class="form-control" @bind="_datos.NombreServicioCorto" @bind:event="oninput"
                                placeholder="SERVICIO DE DESARROLLO DE SOFTWARE"/>
                         <div class="form-text">
                             Aparece en la línea <strong>ASUNTO</strong> de la Carta de Elevación: "Entregable del [nombre corto],"
@@ -403,7 +483,7 @@
                     <div>
                         <label class="form-label fw-semibold">Nombre / descripción completa del servicio</label>
                         <textarea class="form-control" rows="4"
-                                  @bind="_datos.DescripcionServicio"
+                                  @bind="_datos.DescripcionServicio" @bind:event="oninput"
                                   placeholder="Servicio de desarrollo Full Stack para el análisis técnico..."></textarea>
                         <div class="form-text">
                             Se inserta <strong>en negrita entre comillas</strong> en la Carta de Elevación
@@ -521,6 +601,184 @@
                 </div>
             </div>
 
+            <!-- SECCIÓN 3c-bis: Exportar work item de Azure DevOps a PDF -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h6><span class="minedu-card-icon"><i class="bi bi-kanban"></i></span> Azure DevOps → PDF (Task)</h6>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-2">
+                        Pega el ID o la URL de un work item y genera un PDF con su título, campos e historial de comentarios
+                        (vía la API de Azure DevOps). Se guarda automáticamente en <code>Task\</code>, <code>Bugs\</code>,
+                        <code>Unit Test\</code> o <code>Meet\</code> según el tipo y el título del work item.
+                    </p>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-8">
+                            <label class="form-label form-label-sm mb-1">ID o URL del work item</label>
+                            <input class="form-control form-control-sm font-monospace"
+                                   placeholder="27216 o https://azure-devops.minedu.gob.pe/.../_workitems/edit/27216"
+                                   @bind="_azdoIdOUrl" @bind:event="oninput" />
+                        </div>
+                        <div class="col-md-4">
+                            <button class="btn btn-sm btn-primary w-100" disabled="@(_azdoImprimiendo || string.IsNullOrWhiteSpace(_azdoIdOUrl))"
+                                    @onclick="ImprimirWorkItemAzureDevOpsAsync">
+                                @if (_azdoImprimiendo)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1"></span> <text>Imprimiendo…</text>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-file-earmark-pdf"></i> <text>Imprimir a PDF</text>
+                                }
+                            </button>
+                        </div>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(_azdoMensaje))
+                    {
+                        <div class="small mt-2 @(_azdoOk ? "text-success" : "text-danger")" style="white-space: pre-line;">@_azdoMensaje</div>
+                    }
+                    @if (_azdoUltimaRuta is not null)
+                    {
+                        <button class="btn btn-sm btn-outline-secondary mt-1" @onclick="() => AbrirRuta(_azdoUltimaRuta)">
+                            <i class="bi bi-folder2-open"></i> Abrir PDF
+                        </button>
+                    }
+
+                    <hr class="my-3" />
+                    <p class="text-muted small mb-2">
+                        O busca varios a la vez por <strong>Assigned To</strong> y rango de fecha de inicio (igual al filtro de Boards).
+                        Usa <code>@@Me</code> para "asignado a mí" (según el PAT configurado).
+                    </p>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-4">
+                            <label class="form-label form-label-sm mb-1">Assigned To</label>
+                            <input class="form-control form-control-sm font-monospace" placeholder="@@Me"
+                                   @bind="_datos.Azdo.AssignedTo" @bind:event="oninput" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label form-label-sm mb-1">Desde</label>
+                            <input type="date" class="form-control form-control-sm" @bind="_datos.Azdo.FechaDesde" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label form-label-sm mb-1">Hasta</label>
+                            <input type="date" class="form-control form-control-sm" @bind="_datos.Azdo.FechaHasta" />
+                        </div>
+                        <div class="col-md-2">
+                            <button class="btn btn-sm btn-outline-primary w-100" disabled="@_azdoBuscando"
+                                    @onclick="BuscarWorkItemsAzureDevOpsAsync">
+                                @if (_azdoBuscando)
+                                {
+                                    <span class="spinner-border spinner-border-sm"></span>
+                                }
+                                else
+                                {
+                                    <text>Buscar</text>
+                                }
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" id="azdoIncluirEnFlujoCompleto"
+                               checked="@_datos.Azdo.IncluirEnFlujoCompleto"
+                               @onchange="e => _datos.Azdo.IncluirEnFlujoCompleto = (bool)(e.Value ?? false)"/>
+                        <label class="form-check-label form-label-sm" for="azdoIncluirEnFlujoCompleto">
+                            Incluir esta búsqueda de Azure DevOps automáticamente al pulsar <strong>"Generar todo"</strong>
+                            (trae Actividades.csv y los PDF de Task/Bugs/Unit Test/Meet antes de armar los anexos)
+                        </label>
+                    </div>
+                    <div class="mt-2 row g-2 align-items-end">
+                        <div class="col-md-3">
+                            <label class="form-label form-label-sm mb-1">Categoría</label>
+                            <select class="form-select form-select-sm" @bind="_azdoCategoriaCsv">
+                                @foreach (var cat in AzureDevOpsService.CategoriasCsvDisponibles)
+                                {
+                                    <option value="@cat">@cat</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label form-label-sm mb-1">Nombre de archivo (en ExcelCSV\)</label>
+                            <input class="form-control form-control-sm font-monospace" @bind="_azdoNombreArchivoCsv"
+                                   placeholder="@(_azdoCategoriaCsv == "Task" ? "Actividades.csv" : _azdoCategoriaCsv.Replace(" ", "") + ".csv")"/>
+                        </div>
+                        <div class="col-md-4">
+                            <button class="btn btn-sm btn-outline-secondary w-100" disabled="@_azdoGenerandoCsv"
+                                    @onclick="GenerarActividadesCsvAsync">
+                                @if (_azdoGenerandoCsv)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1"></span> <text>Generando CSV…</text>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-file-earmark-spreadsheet"></i> <text>Generar CSV</text>
+                                }
+                            </button>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-text">
+                                Usa los mismos filtros de arriba (Assigned To, Desde, Hasta). "Task" → <code>Actividades.csv</code> (Anexo 1).
+                                Para otros anexos (ej. Anexo 4 con evidencias de Bugs) elige la categoría — se clasifica igual que los PDF (Task/Bugs/Unit Test/Meet).
+                            </div>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(_azdoMensajeCsv))
+                        {
+                            <div class="col-12">
+                                <div class="small @(_azdoCsvOk ? "text-success" : "text-danger")">@_azdoMensajeCsv</div>
+                            </div>
+                        }
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(_azdoMensajeBusqueda))
+                    {
+                        <div class="small mt-2 @(_azdoBusquedaOk ? "text-success" : "text-danger")">@_azdoMensajeBusqueda</div>
+                    }
+                    @if (_azdoResultados.Count > 0)
+                    {
+                        <div class="mt-2" style="max-height: 260px; overflow-y: auto;">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th style="width:2rem;">
+                                            <input type="checkbox" class="form-check-input" checked="@_azdoResultados.All(r => r.Seleccionado)"
+                                                   @onchange="e => MarcarTodosResultadosAzdo((bool)(e.Value ?? false))" />
+                                        </th>
+                                        <th style="width:4rem;">ID</th>
+                                        <th style="width:6rem;">Tipo</th>
+                                        <th>Título</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var r in _azdoResultados)
+                                    {
+                                        <tr>
+                                            <td><input type="checkbox" class="form-check-input" checked="@r.Seleccionado"
+                                                       @onchange="e => r.Seleccionado = (bool)(e.Value ?? false)" /></td>
+                                            <td>@r.Item.Id</td>
+                                            <td>@r.Item.TipoWorkItem</td>
+                                            <td class="small">@r.Item.Titulo</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        <button class="btn btn-sm btn-primary" disabled="@(_azdoImprimiendoLote || !_azdoResultados.Any(r => r.Seleccionado))"
+                                @onclick="ImprimirSeleccionadosAzureDevOpsAsync">
+                            @if (_azdoImprimiendoLote)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1"></span> <text>Imprimiendo @_azdoProgresoLote de @_azdoTotalLote…</text>
+                            }
+                            else
+                            {
+                                <i class="bi bi-file-earmark-pdf"></i> <text>Imprimir seleccionados (@_azdoResultados.Count(r => r.Seleccionado))</text>
+                            }
+                        </button>
+                        @if (!string.IsNullOrWhiteSpace(_azdoMensajeLote))
+                        {
+                            <div class="small mt-2" style="white-space: pre-line;">@_azdoMensajeLote</div>
+                        }
+                    }
+                </div>
+            </div>
+
             <!-- SECCIÓN 3d: Actividades del Servicio (Doc 1) -->
             <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
@@ -561,7 +819,7 @@
                 <div class="card-header"><h6><span class="minedu-card-icon"><i class="bi bi-quote"></i></span> Slogan del año</h6></div>
                 <div class="card-body">
                     <label class="form-label fw-semibold">Slogan oficial del año (encabezado de ambos documentos)</label>
-                    <input class="form-control" @bind="_datos.SloganAnio"
+                    <input class="form-control" @bind="_datos.SloganAnio" @bind:event="oninput"
                            placeholder="Año de la Esperanza y el Fortalecimiento de la Democracia"/>
                     <div class="form-text">
                         Aparece entre comillas en el <strong>encabezado</strong> de los dos documentos.
@@ -581,41 +839,71 @@
                         Sube las imágenes (PNG/JPG) y pulsa <strong>Generar ANEXO</strong>; se insertan en la sección
                         «EVIDENCIAS DEL SISTEMA (CAPTURAS SONARQUBE)».
                     </p>
-                    <div class="row g-2 mb-3">
-                        <div class="col-md-6">
-                            <label class="form-label form-label-sm">Proyecto</label>
-                            <input class="form-control form-control-sm" @bind="_datos.Sonar.Proyecto"/>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label form-label-sm">Referencia (línea completa)</label>
-                            <input class="form-control form-control-sm" @bind="_datos.Sonar.Referencia"/>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label form-label-sm">RFC / referencia corta</label>
-                            <input class="form-control form-control-sm" @bind="_datos.Sonar.ReferenciaCorta"/>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label form-label-sm">Responsable</label>
-                            <input class="form-control form-control-sm" @bind="_datos.Sonar.Responsable"/>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label form-label-sm">Modalidad</label>
-                            <input class="form-control form-control-sm" @bind="_datos.Sonar.Modalidad"/>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label form-label-sm">Fecha de emisión del reporte Sonar</label>
-                            <input type="date" class="form-control form-control-sm"
-                                   value="@_datos.Sonar.FechaEmision.ToString("yyyy-MM-dd")"
-                                   @onchange="e => _datos.Sonar.FechaEmision = DateTime.Parse(e.Value!.ToString()!)"/>
-                            <div class="form-text">→ <code>@_datos.Sonar.FechaEmisionTexto</code> (independiente de la fecha del informe arriba).</div>
-                        </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="sonarUsarWordExistente"
+                               checked="@_datos.Sonar.UsarWordExistente"
+                               @onchange="e => _datos.Sonar.UsarWordExistente = (bool)(e.Value ?? false)"/>
+                        <label class="form-check-label form-label-sm" for="sonarUsarWordExistente">
+                            Usar un Word ya generado (con su propio formato) en vez de armar el ANEXO 6 desde la plantilla
+                        </label>
                     </div>
-                    <label class="form-label fw-semibold">Capturas SonarQube</label>
-                    <InputFile OnChange="SubirImagenesSonar" multiple accept="image/*" class="form-control form-control-sm mb-2"/>
-                    <div class="form-text mb-2">
-                        Se guardan en <code>@(string.IsNullOrWhiteSpace(_datos.CarpetaEntregable) ? "…carpeta…" : Path.Combine(_datos.CarpetaEntregable, "Sonar"))</code>.
-                        Orden: por nombre de archivo (01.png, 02.png…). La plantilla admite hasta 7 capturas.
-                    </div>
+                    @if (_datos.Sonar.UsarWordExistente)
+                    {
+                        <div class="row g-2 mb-3 align-items-end">
+                            <div class="col-md-8">
+                                <label class="form-label form-label-sm">Archivo .docx del ANEXO 6</label>
+                                <input class="form-control form-control-sm font-monospace" @bind="_datos.Sonar.RutaWordExistente"/>
+                            </div>
+                            <div class="col-md-4">
+                                <button type="button" class="btn btn-sm btn-outline-secondary w-100" @onclick="SeleccionarWordSonarExistente">
+                                    <i class="bi bi-folder2-open"></i> Examinar archivo
+                                </button>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-text">
+                                    Se toma tal cual (con tu formato) y se convierte a PDF para el ANEXO 6; no se usan capturas ni la plantilla.
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label form-label-sm">Proyecto</label>
+                                <input class="form-control form-control-sm" @bind="_datos.Sonar.Proyecto"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label form-label-sm">Referencia (línea completa)</label>
+                                <input class="form-control form-control-sm" @bind="_datos.Sonar.Referencia"/>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label form-label-sm">RFC / referencia corta</label>
+                                <input class="form-control form-control-sm" @bind="_datos.Sonar.ReferenciaCorta"/>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label form-label-sm">Responsable</label>
+                                <input class="form-control form-control-sm" @bind="_datos.Sonar.Responsable"/>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label form-label-sm">Modalidad</label>
+                                <input class="form-control form-control-sm" @bind="_datos.Sonar.Modalidad"/>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label form-label-sm">Fecha de emisión del reporte Sonar</label>
+                                <input type="date" class="form-control form-control-sm"
+                                       value="@_datos.Sonar.FechaEmision.ToString("yyyy-MM-dd")"
+                                       @onchange="e => _datos.Sonar.FechaEmision = DateTime.Parse(e.Value!.ToString()!)"/>
+                                <div class="form-text">→ <code>@_datos.Sonar.FechaEmisionTexto</code> (independiente de la fecha del informe arriba).</div>
+                            </div>
+                        </div>
+                        <label class="form-label fw-semibold">Capturas SonarQube</label>
+                        <InputFile OnChange="SubirImagenesSonar" multiple accept="image/*" class="form-control form-control-sm mb-2"/>
+                        <div class="form-text mb-2">
+                            Se guardan en <code>@(string.IsNullOrWhiteSpace(_datos.CarpetaEntregable) ? "…carpeta…" : Path.Combine(_datos.CarpetaEntregable, "Sonar"))</code>.
+                            Orden: por nombre de archivo (01.png, 02.png…). La plantilla admite hasta 7 capturas.
+                        </div>
+                    }
                     @if (!string.IsNullOrEmpty(_mensajeSonar))
                     {
                         <div class="alert alert-info py-2 small mb-0">@_mensajeSonar</div>
@@ -633,15 +921,45 @@
                         Genera <strong>ANEXO 7</strong> como tu plantilla: título, URL del GIT y capturas
                         (commits, cambios, etc.). Sube las imágenes en orden (01.png, 02.png…) — la plantilla admite hasta <strong>4</strong>.
                     </p>
-                    <label class="form-label form-label-sm">URL del repositorio GIT</label>
-                    <input class="form-control form-control-sm font-monospace mb-3"
-                           @bind="_datos.Git.UrlGit"
-                           placeholder="https://git.minedu.gob.pe/DESARROLLADOR231_USI"/>
-                    <label class="form-label fw-semibold">Capturas del GIT</label>
-                    <InputFile OnChange="SubirImagenesGit" multiple accept="image/*" class="form-control form-control-sm mb-2"/>
-                    <div class="form-text mb-2">
-                        Carpeta: <code>@(string.IsNullOrWhiteSpace(_datos.CarpetaEntregable) ? "…" : Path.Combine(_datos.CarpetaEntregable, "Git"))</code>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="gitUsarWordExistente"
+                               checked="@_datos.Git.UsarWordExistente"
+                               @onchange="e => _datos.Git.UsarWordExistente = (bool)(e.Value ?? false)"/>
+                        <label class="form-check-label form-label-sm" for="gitUsarWordExistente">
+                            Usar un Word ya generado (con su propio formato) en vez de armar el ANEXO 7 desde la plantilla
+                        </label>
                     </div>
+                    @if (_datos.Git.UsarWordExistente)
+                    {
+                        <div class="row g-2 mb-3 align-items-end">
+                            <div class="col-md-8">
+                                <label class="form-label form-label-sm">Archivo .docx del ANEXO 7</label>
+                                <input class="form-control form-control-sm font-monospace" @bind="_datos.Git.RutaWordExistente"/>
+                            </div>
+                            <div class="col-md-4">
+                                <button type="button" class="btn btn-sm btn-outline-secondary w-100" @onclick="SeleccionarWordGitExistente">
+                                    <i class="bi bi-folder2-open"></i> Examinar archivo
+                                </button>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-text">
+                                    Se toma tal cual (con tu formato) y se convierte a PDF para el ANEXO 7; no se usan capturas ni la plantilla.
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <label class="form-label form-label-sm">URL del repositorio GIT</label>
+                        <input class="form-control form-control-sm font-monospace mb-3"
+                               @bind="_datos.Git.UrlGit"
+                               placeholder="https://git.minedu.gob.pe/DESARROLLADOR231_USI"/>
+                        <label class="form-label fw-semibold">Capturas del GIT</label>
+                        <InputFile OnChange="SubirImagenesGit" multiple accept="image/*" class="form-control form-control-sm mb-2"/>
+                        <div class="form-text mb-2">
+                            Carpeta: <code>@(string.IsNullOrWhiteSpace(_datos.CarpetaEntregable) ? "…" : Path.Combine(_datos.CarpetaEntregable, "Git"))</code>
+                        </div>
+                    }
                     @if (!string.IsNullOrEmpty(_mensajeGit))
                     {
                         <div class="alert alert-info py-2 small mb-0">@_mensajeGit</div>
@@ -680,6 +998,13 @@
                             }
                         </button>
                     </div>
+                    @if (_generandoAnexos && !string.IsNullOrEmpty(_anexoPasoActual))
+                    {
+                        <div class="minedu-status-progreso">
+                            <span class="spinner-border spinner-border-sm"></span>
+                            <span>@_anexoPasoActual</span>
+                        </div>
+                    }
                     @if (_resultadoAnexos is not null)
                     {
                         <div class="mt-3 small">
@@ -861,7 +1186,7 @@
                 <div class="card-body">
                     <label class="form-label fw-semibold">URL de la carpeta del entregable</label>
                     <textarea class="form-control font-monospace" rows="3"
-                              @bind="_datos.SharePointUrl"
+                              @bind="_datos.SharePointUrl" @bind:event="oninput"
                               placeholder="https://mineduperu.sharepoint.com/sites/..."></textarea>
                     <div class="form-text">Pega la URL completa de la carpeta SharePoint de este entregable.</div>
                 </div>
@@ -934,6 +1259,15 @@
                         </button>
                     </div>
                 </div>
+                @if (_generando && !string.IsNullOrEmpty(_docPasoActual))
+                {
+                    <div class="col-12">
+                        <div class="minedu-status-progreso">
+                            <span class="spinner-border spinner-border-sm"></span>
+                            <span>@_docPasoActual</span>
+                        </div>
+                    </div>
+                }
                 <div class="col-md-6">
                     <button type="button" class="btn btn-outline-secondary w-100"
                             disabled="@_generando" @onclick="RefrescarEntregableProductoAsync">
